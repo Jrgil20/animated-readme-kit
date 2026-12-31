@@ -1,0 +1,35 @@
+name: Suma tu proyecto a los ejemplos
+description: Usaste el kit en tu README y quieres que aparezca en la galería.
+title: "Ejemplo: "
+labels: ["ejemplo"]
+body:
+  - type: markdown
+    attributes:
+      value: Gracias por usar el kit. Con estos datos se revisa tu README y, si todo está bien, se añade a la galería con enlace a tu repositorio.
+  - type: input
+    id: repositorio
+    attributes:
+      label: Enlace al repositorio
+      description: Debe ser público y tener ya las escenas en su README.
+      placeholder: https://github.com/usuario/proyecto
+    validations:
+      required: true
+  - type: input
+    id: descripcion
+    attributes:
+      label: Qué es, en una frase
+      placeholder: Museo 3D hecho con tus apuntes
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Qué decidiste al ilustrarlo
+      description: Opcional. Por ejemplo, qué escena elegiste, qué quitaste del README o qué te costó. Ayuda a quien venga después.
+  - type: checkboxes
+    id: permiso
+    attributes:
+      label: Permiso
+      options:
+        - label: El proyecto es mío o tengo permiso para mostrarlo, y acepto que su portada y su enlace aparezcan en este repositorio.
+          required: true
