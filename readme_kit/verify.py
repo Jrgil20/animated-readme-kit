@@ -9,7 +9,7 @@ import re
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 
-from .brief import ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
+from .brief import COVER, ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
 from .collect import safe_file, without_block
 from .evidence import contains, contains_code, figures, matched, read_source, readings, values_in
 from .links import anchors, urls
@@ -60,7 +60,7 @@ SHAPE = {
     "limits": [{"title": str, "detail": str, "evidence": dict}],
     "metrics": [{"label": str, "value": (int, float, str), "before": SIDE, "after": SIDE, "max": (int, float), "unit": str, "note": str, "evidence": dict, "note_evidence": dict}],
     "code": {"title": str, "note": str, "evidence": dict, "before": FRAGMENT, "after": FRAGMENT},
-    "history": {"title": str}, "places": dict,
+    "history": {"title": str}, "places": dict, "cover": dict,
 }
 OPTIONAL = {"evidence", "note_evidence", "detail", "note", "unit", "max", "value", "before", "after", "mark", "title"}
 TOP_REQUIRED = {"repo", "lang", "accent", "motif", "title", "tagline"}
@@ -188,6 +188,7 @@ def check_brief(brief, repo, gallery=False):
         elif url not in urls(own):
             problems.append(f"{where}: {url} no es un enlace https del README")
     check_places(problems, repo, brief.get("places", {}))
+    check_cover(problems, brief.get("cover", {}))
     if "scenes" in brief:
         check_scenes(problems, brief, gallery)
     if figures(brief.get("history", {}).get("title", "")):
@@ -205,6 +206,16 @@ def check_places(problems, repo, places):
             problems.append(f"places.{scene}: usa el nombre de una escena, sin `hero`, y el título de su sección")
         elif title != TOP and (trouble := named(own, title)[1]):
             problems.append(f"places.{scene}: {trouble}: «{title}». Hay: {', '.join(name for name, _, _ in sections(own))}")
+
+
+def check_cover(problems, sizes):
+    for key, value in sizes.items():
+        if key not in COVER:
+            problems.append(f"cover: campo desconocido `{key}`; hay: {', '.join(COVER)}")
+            continue
+        usual, least, most = COVER[key]
+        if type(value) is not int or not least <= value <= most:
+            problems.append(f"cover.{key}: debe ser un entero entre {least} y {most}; por defecto, {usual}")
 
 
 def check_scenes(problems, brief, gallery):

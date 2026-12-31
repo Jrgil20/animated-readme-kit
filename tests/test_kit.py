@@ -25,7 +25,7 @@ from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
 from readme_kit.place import places
-from readme_kit.scenes import hero, RENDER, aria, pick, render
+from readme_kit.scenes import RENDER, aria, hero, pick, render, width
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -151,6 +151,33 @@ class NewScenesTest(Case):
             found.add((re.search(r'viewBox="([^"]+)"', svg)[1], 'font-size="28"' in svg, 'font-size="17"' in svg))
         self.assertEqual(len(found), 1, found)
         self.assertEqual(found.pop()[1:], (True, True))
+
+    def test_cover_sizes_come_from_the_brief(self):
+        usual = hero(self.brief, self.repo, False, ART)
+        self.brief["cover"] = {"title": 28, "text": 17, "art": 100}
+        self.assertEqual(hero(self.brief, self.repo, False, ART), usual)
+        self.brief["cover"] = {"title": 40}
+        check_brief(self.brief, self.repo)
+        for narrow in (False, True):
+            svg = hero(self.brief, self.repo, narrow, ART)
+            self.assertIn('font-size="40"', svg)
+            self.assertIn('font-size="17"', svg)
+
+    def test_cover_rejects_what_it_cannot_draw(self):
+        for sizes, text in (({"title": 90}, "entre 20 y 56"), ({"text": "19"}, "entre 14 y 22"), ({"art": True}, "entre 70 y 115"), ({"letra": 20}, "desconocido `letra`"), ([], "debe ser un objeto")):
+            self.brief["cover"] = sizes
+            self.rejects(text, check_brief, self.brief, self.repo)
+
+    def test_cover_text_never_reaches_the_drawing(self):
+        self.brief["cover"] = {"title": 56, "text": 22, "art": 115}
+        self.brief["tagline"]["text"] = "Ordena facturas de varios proveedores y avisa " * 2
+        for art in (70, 100, 115):
+            self.brief["cover"]["art"] = art
+            svg = hero(self.brief, self.repo, False, ART)
+            left = float(re.search(r'<svg x="([\d.]+)"', svg)[1])
+            rows = re.findall(r'<text x="44" y="[\d.]+" font-size="22"[^>]*>([^<]+)', svg)
+            self.assertTrue(rows)
+            self.assertLess(44 + max(width(row, 22) for row in rows), left)
 
     def test_links_are_escaped_and_wrap_the_hero(self):
         out = insert(README, render(self.brief, self.repo, ART), [{"text": "<b>", "url": "https://demo.test/?a=1&b=2"}])

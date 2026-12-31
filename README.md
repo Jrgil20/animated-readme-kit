@@ -56,6 +56,22 @@ Arriba queda solo la portada. Las demás van bajo el título de la sección que 
 
 Si el guion no dice nada, el código usa la sección de donde salen más citas de esa escena; si salen de la introducción, queda junto a la portada. Para moverla, cambia `places`: si la mueves a mano, la próxima actualización la devuelve a su sitio. Si renombras una sección que aparece en `places`, la actualización falla y te dice cuáles hay.
 
+### Tamaño de la portada
+
+La letra de la portada se parece a la del README: 17 px la descripción y 28 el nombre. Para cambiarla, añade `cover` al guion con lo que quieras ajustar:
+
+```json
+"cover": {"title": 40, "text": 19, "art": 110}
+```
+
+| Campo | Qué mide | Por defecto | Rango |
+|---|---|---|---|
+| `title` | Nombre, en píxeles. Si no cabe, se reduce | 28 | 20 a 56 |
+| `text` | Descripción, en píxeles | 17 | 14 a 22 |
+| `art` | Dibujo, en % de su tamaño normal | 100 | 70 a 115 |
+
+En un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y ejecuta `python -m readme_kit --refresh ruta/al/clon`. No gasta IA.
+
 ## Cómo funciona
 
 <!-- animated-readme:start flow -->
