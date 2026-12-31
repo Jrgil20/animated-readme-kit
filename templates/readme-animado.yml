@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: NodoSapien/animated-readme-kit@COMMIT_DEL_KIT
+      - uses: Jrgil20/animated-readme-kit@COMMIT_DEL_KIT
       - name: Guardar si algo cambió
         run: |
           git add --update
