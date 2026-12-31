@@ -1,28 +1,41 @@
 # Animated README Kit — NodoSapien
 
+<!-- animated-readme:start -->
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/hero-mobile.svg" />
+  <img src="./assets/readme/hero.svg" width="100%" alt="Animated README Kit: Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado." />
+</picture>
+
+<p align="center"><a href="#ejemplos">Ejemplos</a> · <a href="#uso">Uso</a> · <a href="#qué-escenas-usar">Qué escenas usar</a> · <a href="#límites">Límites</a></p>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/flow-mobile.svg" />
+  <img src="./assets/readme/flow.svg" width="100%" alt="Leer → Guion → Ilustración → Controles → README" />
+</picture>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/terminal-mobile.svg" />
+  <img src="./assets/readme/terminal.svg" width="100%" alt="Terminal: pip install -r requirements.txt ; python -m readme_kit dueño/repo --preview ; python -m readme_kit dueño/repo --into ../mi-clon" />
+</picture>
+<!-- animated-readme:end -->
+
 Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, flujo, cifras y una demostración. Se adapta al tema claro u oscuro y al teléfono.
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
+Las escenas de esta página las puso el propio kit con `--into .`: su [guion](briefs/NodoSapien__animated-readme-kit.json) pasa los mismos controles que cualquier otro, y la CI falla si dejan de coincidir con este texto.
+
 ## Ejemplos
 
-### [mus3o](https://github.com/Jrgil20/mus3o)
+[**mus3o**](https://github.com/Jrgil20/mus3o), un museo 3D hecho con tus apuntes:
 
 ![Portada animada de mus3o](./examples/mus3o/hero.svg)
 
-![Flujo de mus3o](./examples/mus3o/flow.svg)
-
-![Cifras de mus3o](./examples/mus3o/metrics.svg)
-
-### [edge-clean-copilot](https://github.com/Jrgil20/edge-clean-copilot)
+[**edge-clean-copilot**](https://github.com/Jrgil20/edge-clean-copilot), que corrige código TypeScript:
 
 ![Portada animada de Edge Clean Copilot](./examples/edge-clean-copilot/hero.svg)
 
-![Flujo de Edge Clean Copilot](./examples/edge-clean-copilot/flow.svg)
-
-![Cifras de Edge Clean Copilot](./examples/edge-clean-copilot/metrics.svg)
-
-![Código antes y después en Edge Clean Copilot](./examples/edge-clean-copilot/code.svg)
+La tabla siguiente enlaza el resto de sus escenas.
 
 ## Qué escenas usar
 
@@ -41,7 +54,7 @@ El README lleva **la portada y hasta tres escenas**. Más que eso satura.
 | `limits` | Usarlo sin conocer sus límites es un riesgo | [edge-clean-copilot](examples/edge-clean-copilot/limits.svg) |
 | `history` | Solo si la pides con `--scenes`: para un informe o una retrospectiva. No explica el proyecto | [mus3o](examples/mus3o/history.svg) |
 
-El kit aplica esta regla solo. Para decidir tú: `--scenes flow,metrics,tour`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
+El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o con dos demostraciones. Para elegir tú: `--scenes flow,metrics,tour`. Para ver todas sin tocar un README: `--scenes all`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
 
 ## Cómo funciona
 
@@ -80,7 +93,8 @@ python -m readme_kit dueño/repo --into ../mi-clon     # escribe en tu clon, sin
 | Opción | Efecto |
 |---|---|
 | `--refresh CARPETA` | Redibuja sin IA las escenas de un clon que ya las tiene |
-| `--scenes` | Elige las escenas y su orden; `all` las genera todas |
+| `--workflow` | Imprime la acción semanal, fijada a esta versión del kit |
+| `--scenes` | Elige las escenas y su orden; `all` las genera todas como muestrario |
 | `--redo` | Pide a la IA otro guion y otra ilustración |
 | `--no-ai` | Borrador sin IA, con fondo de plantilla |
 | `--out` | Cambia la carpeta de salida |
@@ -90,7 +104,13 @@ El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a corr
 
 ## Mantenerlo al día
 
-`--into` guarda el guion y la ilustración en `assets/readme/source/` del proyecto. Con eso, una acción semanal redibuja las escenas sin IA y las deja en tu propio repositorio, sin servicios externos. Copia [`templates/readme-animado.yml`](templates/readme-animado.yml) en `.github/workflows/`.
+`--into` guarda el guion y la ilustración en `assets/readme/source/` del proyecto. Con eso, una acción semanal redibuja las escenas sin IA y las deja en tu propio repositorio, sin servicios externos. Créala desde la carpeta del kit:
+
+```bash
+python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.yml
+```
+
+En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra un archivo ajeno o editado a mano, se detiene sin tocar nada.
 
 También sirve de alarma: si tu README deja de decir algo que una escena afirma, la acción falla y te dice qué frase cambió.
 
@@ -98,6 +118,8 @@ Mientras este repositorio sea privado, solo podrán usar la acción los reposito
 
 ## Límites
 
+- Trabaja con README en Markdown, y los textos fijos de las escenas están en español e inglés.
+- La acción semanal no se ha probado todavía en un proyecto real, solo en la CI de este repositorio.
 - GitHub muestra los SVG como imágenes: no hay clics, enlaces ni JavaScript dentro de ellos. Por eso los enlaces van debajo de la portada.
 - El control de citas prueba que la frase existe y que la cifra está en ella. No prueba que el resumen sea fiel ni que el README diga la verdad: revísalo.
 - Las escenas usan las fuentes de cada equipo, así que el texto varía un poco entre sistemas.
@@ -112,7 +134,7 @@ python -m unittest discover -s tests
 
 ## Referencias
 
-Varias ideas vienen de proyectos de [awesome-readme](https://github.com/matiassingers/awesome-readme). [`REFERENCIAS.md`](REFERENCIAS.md) dice qué se tomó de cada uno y qué se descartó.
+No es el primer proyecto que une IA y README animado: [Jano](https://github.com/illien-dev/jano) lo hace también. Este se centra en citas literales comprobadas por código y en actualizarse sin IA. Varias ideas vienen de proyectos de [awesome-readme](https://github.com/matiassingers/awesome-readme). [`REFERENCIAS.md`](REFERENCIAS.md) dice qué se tomó de cada uno y qué se descartó.
 
 ## Licencia
 

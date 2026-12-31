@@ -32,3 +32,15 @@ También se revisaron siete proyectos pensados para perfiles. De tres salió una
 [awesome-github-profile-readme](https://github.com/abhisheknaiidu/awesome-github-profile-readme/tree/a2f2de46099a6d503d9240d8f90b4f504755b27f) (CC0), [Awesome-Profile-README-templates](https://github.com/kautukkundan/Awesome-Profile-README-templates/tree/72a8f8ed3dca4829ec77c0eb0afa04d70b5e441f) y [awesome-readme-tools](https://github.com/dhyeythumar/awesome-readme-tools/tree/60b426cf472d2752b1d309a1a4c15f6f09c7d6ea) (CC0) son listas y plantillas de perfiles: no se tomó nada de ellas.
 
 Se descartó la racha de días seguidos: premia la constancia de una persona y no dice nada de un proyecto.
+
+## De la misma casa
+
+La paleta oscura, los acentos y los tres fondos `orbita`, `senal` y `blueprint` vienen de [NodoSapien/linkedin-banner-kit](https://github.com/NodoSapien/linkedin-banner-kit/tree/c35ca495a263dfcb5f220e25102041f87ae076a7), del mismo dueño.
+
+## Proyectos parecidos
+
+Se buscaron después de escribir el kit y no se tomó nada de ellos. Conviene conocerlos:
+
+- [illien-dev/jano](https://github.com/illien-dev/jano/tree/eda29900eb1571ce21920ccf3cfe6e164dfcc3cf) (MIT): el más cercano. Un agente escribe el README y dibuja SVG animados en claro y oscuro.
+- [flyl1u/Readme-Banner](https://github.com/flyl1u/Readme-Banner/tree/116fd8d3d2320f1251d61365afec245a98feea25) (MIT): portada SVG fija, con título a la izquierda y diagrama a la derecha.
+- [BeatAPI/readme-refiner](https://github.com/BeatAPI/readme-refiner/tree/65e8b2b14b2d05d9e539a6a7e2ceb752fc45ae5a) (MIT): rehace el README y contrasta sus afirmaciones con los archivos. Portada fija.

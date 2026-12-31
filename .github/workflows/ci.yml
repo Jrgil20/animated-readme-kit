@@ -21,6 +21,13 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
+      # El README del kit usa el kit: sus citas deben seguir siendo ciertas y sus escenas, las de este código.
+      - name: README propio al día
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m readme_kit --refresh .
+          git diff --exit-code -- README.md assets/readme
 
   # La acción de actualización, sobre un proyecto de ejemplo con historia propia.
   action:
