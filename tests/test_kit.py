@@ -1,0 +1,192 @@
+import contextlib
+import copy
+import http.server
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+from readme_kit import generate
+from readme_kit.assemble import END, START, insert
+from readme_kit.collect import inspect, parse_slug, safe_file
+from readme_kit.scenes import render
+from readme_kit.verify import Rejected, check_art, check_brief, check_files
+
+ROOT = Path(__file__).resolve().parent.parent
+README = "# demo\n\nOrdena facturas en 3 pasos.\n\n![Panel con 8 salas](shot.png)\n\nBajó de 10.900 a 1.800 tokens. Una respuesta vacía obtiene 50.\n"
+ART = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270"><style>@keyframes art-a{50%{opacity:.5}}'
+    '.art-a{animation:art-a 3s infinite}</style><circle class="art-a" cx="180" cy="135" r="60" fill="#4c8dff"/></svg>'
+)
+
+
+def cite(quote):
+    return {"file": "README.md", "quote": quote}
+
+
+BRIEF = {
+    "repo": "acme/demo", "lang": "es", "accent": "blue", "motif": "orbita", "title": "Demo",
+    "tagline": {"text": "Ordena facturas en 3 pasos", "evidence": cite("Ordena facturas en 3 pasos.")},
+    "tour": [{"image": "shot.png", "caption": "Panel con 8 salas"}],
+    "metrics": [{
+        "label": "Tokens", "before": {"label": "Antes", "value": 10900}, "after": {"label": "Ahora", "value": 1800},
+        "note": "Vacía obtiene 50", "note_evidence": cite("Una respuesta vacía obtiene 50."),
+        "evidence": cite("Bajó de 10.900 a 1.800 tokens."),
+    }],
+}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "demo"
+        self.path.mkdir()
+        (self.path / "README.md").write_text(README, encoding="utf-8")
+        Image.new("RGB", (64, 36), "navy").save(self.path / "shot.png")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(self.path), *args], check=True)
+        self.repo = inspect("acme/demo", self.path, languages={"Python": 10})
+        self.brief = copy.deepcopy(BRIEF)
+
+    def rejects(self, text, call, *args):
+        with self.assertRaises(Rejected) as caught:
+            call(*args)
+        self.assertIn(text, str(caught.exception))
+
+
+class BriefTest(Case):
+    def test_accepts_sourced_brief(self):
+        check_brief(self.brief, self.repo)
+
+    def test_rejects_invented_quote(self):
+        self.brief["tagline"]["evidence"] = cite("Ordena facturas sola")
+        self.rejects("la cita no aparece", check_brief, self.brief, self.repo)
+
+    def test_rejects_number_without_source(self):
+        self.brief["tagline"]["text"] = "Ordena facturas en 4 pasos"
+        self.rejects("el número 4", check_brief, self.brief, self.repo)
+        self.brief = copy.deepcopy(BRIEF)
+        self.brief["metrics"][0]["after"]["value"] = 1500
+        self.rejects("el número 1500", check_brief, self.brief, self.repo)
+
+    def test_rejects_number_hidden_in_label(self):
+        self.brief["metrics"][0]["after"]["label"] = "Ahora, x20"
+        self.rejects("el número 20", check_brief, self.brief, self.repo)
+
+    def test_3d_is_not_a_figure(self):
+        self.brief["tagline"] = {"text": "Ordena en 3D", "evidence": cite("Ordena facturas")}
+        check_brief(self.brief, self.repo)
+
+    def test_files_stay_inside_the_repository(self):
+        (self.path / "link.png").symlink_to("/etc/hostname")
+        for name in ("../../etc/passwd", "/etc/passwd", "link.png", ".git/config"):
+            self.assertIsNone(safe_file(self.path, name), name)
+
+    def test_slug(self):
+        self.assertEqual(parse_slug("https://github.com/acme/demo.git"), "acme/demo")
+        for bad in ("acme", "acme/..", "--upload-pack=x/y", "https://evil.test/a/b"):
+            with self.assertRaises(ValueError):
+                parse_slug(bad)
+
+
+class ArtTest(Case):
+    def test_accepts_clean_art(self):
+        check_art(ART)
+
+    def test_rejects_unsafe_art(self):
+        circle = "<circle "
+        for bad in (
+            ART.replace("</svg>", "<script>alert(1)</script></svg>"),
+            ART.replace("</svg>", "<foreignObject/></svg>"),
+            ART.replace("</svg>", '<image href="https://evil.test/x.png"/></svg>'),
+            ART.replace("</svg>", '<use href="https://evil.test/x.svg#a"/></svg>'),
+            ART.replace(circle, '<circle onload="alert(1)" '),
+            ART.replace("fill=\"#4c8dff\"", 'fill="url(https://evil.test/x)"'),
+            ART.replace("<style>", "<style>@import 'https://evil.test/x.css';"),
+            ART.replace("art-a", "hero"),
+            ART.replace("<style>", "<style>*{opacity:0}"),
+            ART.replace("infinite", ""),
+            '<!DOCTYPE svg [<!ENTITY a "b">]>' + ART,
+            ART.replace("</svg>", ""),
+        ):
+            with self.subTest(bad[-90:]), self.assertRaises(Rejected):
+                check_art(bad)
+
+
+class RenderTest(Case):
+    def test_scenes_are_valid_and_have_mobile_version(self):
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        self.assertEqual(set(files), {f"{n}{s}.svg" for n in ("hero", "tour", "metrics") for s in ("", "-mobile")})
+        self.assertIn("10.900", files["metrics.svg"].split("<title>")[0])
+        # Una regla `text{}` anularía la letra monoespaciada puesta como atributo.
+        self.assertNotIn("text{font-family", files["hero.svg"])
+
+    def test_insert_is_idempotent_and_keeps_the_rest(self):
+        files = render(self.brief, self.repo, ART)
+        once = insert(README, files)
+        self.assertEqual(once, insert(once, files))
+        self.assertTrue(once.startswith("# demo\n"))
+        self.assertIn(README.split("\n\n", 1)[1], once)
+        self.assertEqual((once.count(START), once.count(END)), (1, 1))
+
+    def test_versioned_briefs_have_valid_art(self):
+        for path in sorted((ROOT / "briefs").glob("*.svg")):
+            with self.subTest(path.name):
+                check_art(path.read_text(encoding="utf-8"))
+
+
+class GenerateTest(Case):
+    def test_command_receives_errors_and_repairs(self):
+        bad = copy.deepcopy(BRIEF)
+        bad["tagline"]["text"] = "Ordena 99 facturas"
+        script = self.path.parent / "ai.py"
+        script.write_text(
+            "import sys\nasked = sys.stdin.read()\n"
+            f"print({json.dumps(json.dumps(BRIEF))} if 'el número 99' in asked else {json.dumps(json.dumps(bad))})\n",
+            encoding="utf-8",
+        )
+        with mock.patch.dict(os.environ, {"AI_COMMAND": f"{sys.executable} {script}"}), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(generate.write_brief(self.repo, lambda b: render(b, self.repo)), BRIEF)
+
+    def test_gives_up_after_limit(self):
+        with mock.patch.object(generate, "ask", return_value="no sé") as ask, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(RuntimeError):
+                generate.draw_art(BRIEF, self.repo)
+        self.assertEqual(ask.call_count, generate.ATTEMPTS)
+
+    def test_openai_compatible_api(self):
+        seen = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.update(path=self.path, auth=self.headers["Authorization"], body=json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                answer = json.dumps({"choices": [{"message": {"content": f"Aquí va:\n```svg\n{ART}\n```"}}]}).encode()
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(answer)
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        env = {"AI_COMMAND": "", "AI_BASE_URL": f"http://127.0.0.1:{server.server_port}/v1", "AI_MODEL": "m", "AI_API_KEY": "k"}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(generate.draw_art(BRIEF, self.repo), ART)
+        self.assertEqual((seen["path"], seen["auth"], seen["body"]["model"]), ("/v1/chat/completions", "Bearer k", "m"))
+
+
+if __name__ == "__main__":
+    unittest.main()

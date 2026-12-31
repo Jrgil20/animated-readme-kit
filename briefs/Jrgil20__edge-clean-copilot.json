@@ -1,0 +1,95 @@
+{
+  "repo": "Jrgil20/edge-clean-copilot",
+  "lang": "en",
+  "accent": "violet",
+  "motif": "orbita",
+  "title": "Edge Clean Copilot",
+  "tagline": {
+    "text": "A small language model that runs offline and refactors TypeScript snippets toward Clean Architecture.",
+    "evidence": {
+      "file": "README.md",
+      "quote": "that runs offline as a GGUF file and refactors small TypeScript snippets toward Clean Architecture / DDD"
+    }
+  },
+  "badge": {
+    "text": "Proof of concept · 1.5B parameters",
+    "evidence": {
+      "file": "README.md",
+      "quote": "can a 1.5B-parameter model, fine-tuned on a small set of architecture examples"
+    }
+  },
+  "tour": [],
+  "terminal": [
+    {
+      "text": "clean-copilot refactor path/to/File.ts --diff",
+      "evidence": {
+        "file": "README.md",
+        "quote": "clean-copilot refactor path/to/File.ts --diff"
+      }
+    },
+    {
+      "text": "clean-copilot refactor path/to/File.ts --mock",
+      "evidence": {
+        "file": "README.md",
+        "quote": "clean-copilot refactor path/to/File.ts --mock"
+      }
+    }
+  ],
+  "flow": [
+    {
+      "title": "Seed examples",
+      "detail": "Written by hand on a laptop",
+      "evidence": {
+        "file": "README.md",
+        "quote": "Hand-written seed examples (ChatML)"
+      }
+    },
+    {
+      "title": "Teacher pairs",
+      "detail": "Qwen3-Coder-30B writes the training set",
+      "evidence": {
+        "file": "README.md",
+        "quote": "Teacher generation of training pairs (Qwen3-Coder-30B)"
+      }
+    },
+    {
+      "title": "LoRA",
+      "detail": "Fine-tuning capped at 15 minutes",
+      "evidence": {
+        "file": "README.md",
+        "quote": "LoRA fine-tuning, time-capped (--max-time-minutes 15)"
+      }
+    },
+    {
+      "title": "GGUF Q4_K_M",
+      "detail": "Quantized and served by llama-server",
+      "evidence": {
+        "file": "README.md",
+        "quote": "GGUF Q4_K_M served by llama-server"
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "label": "Architecture score, out of 100",
+      "before": {
+        "label": "Base model",
+        "value": 58.0
+      },
+      "after": {
+        "label": "Fine-tuned",
+        "value": 74.8
+      },
+      "max": 100,
+      "note": "It scores how code looks, not whether it compiles. An empty answer scores 50.",
+      "evidence": {
+        "file": "README.md",
+        "quote": "| **Composite CAS (100)** | **74.8** | **58.0** | **+16.8** |"
+      },
+      "note_evidence": {
+        "file": "README.md",
+        "quote": "An empty answer scores 50."
+      }
+    }
+  ]
+}

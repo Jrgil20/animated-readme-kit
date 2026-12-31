@@ -1,0 +1,116 @@
+"""Paso 2: el guion. Todo lo que se afirma lleva archivo y cita textual.
+
+`draft` lo deduce del README sin IA. Un agente puede mejorarlo (ver SKILL.md):
+el verificador exige lo mismo a los dos.
+"""
+
+import re
+import zlib
+
+ACCENTS = ["blue", "cyan", "violet", "amber", "green"]
+MOTIFS = ["orbita", "senal", "blueprint"]
+IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)")
+HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.I)
+NOT_A_SCREENSHOT = re.compile(r"logo|icon|badge|shield|banner|avatar|favicon", re.I)
+SPANISH = re.compile(r"\b(el|la|los|las|que|para|una|con|del|por)\b", re.I)
+ENGLISH = re.compile(r"\b(the|and|that|for|with|this|from|is|of|to)\b", re.I)
+
+
+def plain(text):
+    """Quita el marcado de Markdown y deja el texto que se lee."""
+    text = IMAGE.sub("", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"[*`]|(?<!\w)_+|_+(?!\w)", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def without_code(markdown):
+    return re.sub(r"^(```|~~~).*?^\1\s*$", "", markdown, flags=re.S | re.M)
+
+
+def shorten(text, limit):
+    if len(text) <= limit:
+        return text
+    sentence = re.match(rf"^(.{{20,{limit - 1}}}?[.!?])(\s|$)", text)
+    if sentence:
+        return sentence.group(1)
+    return text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:—-(") + "…"
+
+
+def language(markdown):
+    text = without_code(markdown)
+    return "es" if len(SPANISH.findall(text)) > len(ENGLISH.findall(text)) else "en"
+
+
+def first_paragraph(markdown):
+    for block in re.split(r"\n\s*\n", without_code(markdown)):
+        block = block.strip()
+        if re.match(r"^(#|\||[-*+] |\d+\. |---|<)", block):
+            continue
+        text = plain(re.sub(r"^>\s?", "", block, flags=re.M))
+        if len(text) >= 40 and " " in text:
+            return text
+    return ""
+
+
+def screenshots(markdown, limit=5):
+    found = [(alt, src) for alt, src in IMAGE.findall(markdown)]
+    for tag in HTML_IMAGE.findall(markdown):
+        src = re.search(r'src="([^"]+)"', tag)
+        alt = re.search(r'alt="([^"]*)"', tag)
+        if src:
+            found.append((alt.group(1) if alt else "", src.group(1)))
+    shots, seen = [], set()
+    for alt, src in found:
+        path = src.split("?")[0].removeprefix("./")
+        if "://" in src or path in seen or NOT_A_SCREENSHOT.search(path):
+            continue
+        if re.search(r"\.(png|jpe?g|webp)$", path, re.I) and alt.strip():
+            seen.add(path)
+            shots.append({"image": path, "caption": shorten(plain(alt), 80)})
+    return shots[:limit]
+
+
+def commands(markdown, name, limit=4):
+    for block in re.findall(r"^```(?:bash|sh|shell|console)\s*\n(.*?)^```", markdown, re.S | re.M):
+        lines = []
+        for raw in block.splitlines():
+            line = re.sub(r"\s{2,}#.*$", "", raw).strip().removeprefix("$ ")
+            if line and not line.startswith("#") and not line.endswith("\\") and len(line) <= 72:
+                lines.append({"text": line, "evidence": {"file": name, "quote": line}})
+        if len(lines) >= 2:
+            return lines[:limit]
+    return []
+
+
+def flow(markdown, name):
+    """Una línea del README con la forma «a → b → c»."""
+    for raw in markdown.splitlines():
+        text = plain(raw.strip().lstrip("-> "))
+        parts = [part.strip(" .:;") for part in re.split(r"\s*(?:→|-->|=>)\s*", text)]
+        if 3 <= len(parts) <= 6 and all(2 <= len(part) <= 34 for part in parts):
+            return [{"title": part, "evidence": {"file": name, "quote": part}} for part in parts]
+    return []
+
+
+def draft(repo):
+    seed = zlib.crc32(repo.slug.encode())
+    opening = first_paragraph(repo.readme)
+    if opening:
+        tagline = {"text": shorten(opening, 130), "evidence": {"file": repo.readme_name, "quote": shorten(opening, 130).rstrip("…")}}
+    else:
+        tagline = {"text": shorten(repo.description or repo.name, 130), "evidence": {"source": "github"}}
+    shots = screenshots(repo.readme)
+    return {
+        "repo": repo.slug,
+        "lang": language(repo.readme),
+        "accent": ACCENTS[seed % len(ACCENTS)],
+        "motif": MOTIFS[seed // 7 % len(MOTIFS)],
+        "title": repo.name,
+        "tagline": tagline,
+        "tour": shots,
+        "terminal": [] if shots else commands(repo.readme, repo.readme_name),
+        "flow": flow(without_code(repo.readme), repo.readme_name),
+        "metrics": [],
+    }
