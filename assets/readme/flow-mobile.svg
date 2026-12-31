@@ -7,10 +7,18 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @keyframes lit{0%{stroke:#22d3ee;fill:#141926}16.3%{stroke:#22d3ee;fill:#141926}22.3%,100%{stroke:#232833;fill:#0f1218}}
 .box{fill:#0f1218;stroke:#232833;stroke-width:1.5;animation:lit 9.2s linear infinite}
 @media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#22d3ee"]{fill:#0e7490}.ui [stroke="#22d3ee"]{stroke:#0e7490}@keyframes lit{0%{stroke:#0e7490;fill:#eef3fb}16.3%{stroke:#0e7490;fill:#eef3fb}22.3%,100%{stroke:#d1d9e0;fill:#f6f8fa}}.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1.5;animation:lit 9.2s linear infinite}}
+
+@keyframes rise-en{from{opacity:0;transform:translateY(10px)}}.rise-en{animation:rise-en .7s ease-out backwards}
+@keyframes dash-en{to{stroke-dashoffset:-20}}.line-en{animation:dash-en .9s linear infinite}
+@keyframes lit-en{0%{stroke:#22d3ee;fill:#141926}16.3%{stroke:#22d3ee;fill:#141926}22.3%,100%{stroke:#232833;fill:#0f1218}}
+.box-en{fill:#0f1218;stroke:#232833;stroke-width:1.5;animation:lit-en 9.2s linear infinite}
+@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#22d3ee"]{fill:#0e7490}.ui [stroke="#22d3ee"]{stroke:#0e7490}@keyframes lit-en{0%{stroke:#0e7490;fill:#eef3fb}16.3%{stroke:#0e7490;fill:#eef3fb}22.3%,100%{stroke:#d1d9e0;fill:#f6f8fa}}.box-en{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1.5;animation:lit-en 9.2s linear infinite}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <g class="ui">
 <rect x=".5" y=".5" width="419" height="465" rx="10" fill="#08090c" stroke="#232833"/>
+<switch>
+<g systemLanguage="es">
 <path class="line" d="M210.0 90V376" stroke="#22d3ee" stroke-opacity=".75" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
 <rect class="box" style="animation-delay:0s" x="22.0" y="24.0" width="376.0" height="66" rx="8"/>
 <text x="36" y="49" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">01</text>
@@ -32,5 +40,53 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <text x="36" y="401" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">05</text>
 <text x="66" y="402" font-size="15" fill="#f2f5f9" font-weight="600">README</text>
 <text x="66" y="423" font-size="13" fill="#98a2b3">Cada escena, en la sección que explica</text>
+</g>
+<g systemLanguage="en">
+<path class="line-en" d="M210.0 90V376" stroke="#22d3ee" stroke-opacity=".75" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
+<rect class="box-en" style="animation-delay:0s" x="22.0" y="24.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="49" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">01</text>
+<text x="66" y="50" font-size="15" fill="#f2f5f9" font-weight="600">Read</text>
+<text x="66" y="71" font-size="13" fill="#98a2b3">README, languages and images</text>
+<rect class="box-en" style="animation-delay:1.6s" x="22.0" y="112.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="137" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">02</text>
+<text x="66" y="138" font-size="15" fill="#f2f5f9" font-weight="600">Script</text>
+<text x="66" y="159" font-size="13" fill="#98a2b3">AI picks scenes and cites its sources</text>
+<rect class="box-en" style="animation-delay:3.2s" x="22.0" y="200.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="225" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">03</text>
+<text x="66" y="226" font-size="15" fill="#f2f5f9" font-weight="600">Illustration</text>
+<text x="66" y="247" font-size="13" fill="#98a2b3">AI draws one unique to the project</text>
+<rect class="box-en" style="animation-delay:4.8s" x="22.0" y="288.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="313" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">04</text>
+<text x="66" y="314" font-size="15" fill="#f2f5f9" font-weight="600">Checks</text>
+<text x="66" y="335" font-size="13" fill="#98a2b3">Code reviews quotes, figures and SVG</text>
+<rect class="box-en" style="animation-delay:6.4s" x="22.0" y="376.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="401" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">05</text>
+<text x="66" y="402" font-size="15" fill="#f2f5f9" font-weight="600">README</text>
+<text x="66" y="423" font-size="13" fill="#98a2b3">Each scene in the section it explains</text>
+</g>
+<g>
+<path class="line" d="M210.0 90V376" stroke="#22d3ee" stroke-opacity=".75" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
+<rect class="box" style="animation-delay:0s" x="22.0" y="24.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="49" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">01</text>
+<text x="66" y="50" font-size="15" fill="#f2f5f9" font-weight="600">Leer</text>
+<text x="66" y="71" font-size="13" fill="#98a2b3">Reúne README, lenguajes y rutas de imágenes</text>
+<rect class="box" style="animation-delay:1.6s" x="22.0" y="112.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="137" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">02</text>
+<text x="66" y="138" font-size="15" fill="#f2f5f9" font-weight="600">Guion</text>
+<text x="66" y="159" font-size="13" fill="#98a2b3">La IA elige escenas y cita sus fuentes</text>
+<rect class="box" style="animation-delay:3.2s" x="22.0" y="200.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="225" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">03</text>
+<text x="66" y="226" font-size="15" fill="#f2f5f9" font-weight="600">Ilustración</text>
+<text x="66" y="247" font-size="13" fill="#98a2b3">La IA dibuja una propia del proyecto</text>
+<rect class="box" style="animation-delay:4.8s" x="22.0" y="288.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="313" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">04</text>
+<text x="66" y="314" font-size="15" fill="#f2f5f9" font-weight="600">Controles</text>
+<text x="66" y="335" font-size="13" fill="#98a2b3">El código revisa citas, cifras y SVG</text>
+<rect class="box" style="animation-delay:6.4s" x="22.0" y="376.0" width="376.0" height="66" rx="8"/>
+<text x="36" y="401" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">05</text>
+<text x="66" y="402" font-size="15" fill="#f2f5f9" font-weight="600">README</text>
+<text x="66" y="423" font-size="13" fill="#98a2b3">Cada escena, en la sección que explica</text>
+</g>
+</switch>
 </g>
 </svg>

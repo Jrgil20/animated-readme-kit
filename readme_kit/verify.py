@@ -19,7 +19,7 @@ SVG_NS = "{http://www.w3.org/2000/svg}"
 MAX_ART, MAX_FILE = 40_000, 2_500_000
 ELEMENTS = set(
     "svg g path rect circle ellipse line polyline polygon text tspan defs linearGradient radialGradient stop "
-    "clipPath mask use style title animate animateTransform animateMotion mpath set pattern".split()
+    "clipPath mask use switch style title animate animateTransform animateMotion mpath set pattern".split()
 )
 ATTRIBUTES = set(
     "id class style d x y x1 y1 x2 y2 cx cy r rx ry fx fy width height points viewBox transform fill stroke opacity offset "
@@ -27,7 +27,7 @@ ATTRIBUTES = set(
     "clip-path mask stop-color stop-opacity gradientUnits gradientTransform spreadMethod maskUnits clipPathUnits patternUnits patternTransform "
     "font-size font-weight font-family letter-spacing text-anchor dominant-baseline href pathLength transform-origin color display "
     "attributeName attributeType type from to by values keyTimes keySplines calcMode dur begin end repeatCount additive accumulate path rotate keyPoints "
-    "vector-effect paint-order visibility preserveAspectRatio".split()
+    "systemLanguage vector-effect paint-order visibility preserveAspectRatio".split()
 )
 FORBIDDEN_CSS = re.compile(r"@import|@font-face|expression\s*\(|javascript:|\\|behavior\s*:|-moz-binding|<", re.I)
 FUNCTIONS = set("url var calc translate translatex translatey scale scalex scaley rotate skewx skewy matrix cubic-bezier steps rgb rgba hsl hsla".split())
@@ -60,7 +60,7 @@ SHAPE = {
     "limits": [{"title": str, "detail": str, "evidence": dict}],
     "metrics": [{"label": str, "value": (int, float, str), "before": SIDE, "after": SIDE, "max": (int, float), "unit": str, "note": str, "evidence": dict, "note_evidence": dict}],
     "code": {"title": str, "note": str, "evidence": dict, "before": FRAGMENT, "after": FRAGMENT},
-    "history": {"title": str}, "places": dict, "cover": dict,
+    "history": {"title": str}, "places": dict, "cover": dict, "translations": dict,
 }
 OPTIONAL = {"evidence", "note_evidence", "detail", "note", "unit", "max", "value", "before", "after", "mark", "title"}
 TOP_REQUIRED = {"repo", "lang", "accent", "motif", "title", "tagline"}
@@ -189,6 +189,7 @@ def check_brief(brief, repo, gallery=False):
             problems.append(f"{where}: {url} no es un enlace https del README")
     check_places(problems, repo, brief.get("places", {}))
     check_cover(problems, brief.get("cover", {}))
+    check_translations(problems, brief)
     if "scenes" in brief:
         check_scenes(problems, brief, gallery)
     if figures(brief.get("history", {}).get("title", "")):
@@ -206,6 +207,60 @@ def check_places(problems, repo, places):
             problems.append(f"places.{scene}: usa el nombre de una escena, sin `hero`, y el título de su sección")
         elif title != TOP and (trouble := named(own, title)[1]):
             problems.append(f"places.{scene}: {trouble}: «{title}». Hay: {', '.join(name for name, _, _ in sections(own))}")
+
+
+def check_translations(problems, brief):
+    """Una traducción no tiene cita propia: se exige completa, con la misma forma y con las mismas cifras que el original."""
+    for lang, texts in brief.get("translations", {}).items():
+        where = f"translations.{lang}"
+        if lang not in ("es", "en") or lang == brief["lang"]:
+            problems.append(f"{where}: usa `es` o `en`, distinto de `lang`")
+        elif not isinstance(texts, dict):
+            problems.append(f"{where}: debe ser un objeto")
+        else:
+            own = {key: brief[key] for key in TRANSLATED if brief.get(key)}
+            _same(problems, where, {key: _texts(value) for key, value in own.items()}, texts)
+
+
+TRANSLATED = ("tagline", "badge", "flow", "metrics", "limits", "code")
+
+
+def _texts(value):
+    """Solo lo que se lee: sin citas, valores, código ni archivos."""
+    if isinstance(value, list):
+        return [_texts(item) for item in value]
+    if isinstance(value, dict) and ("text" in value or ("label" in value and ("code" in value or set(value) == {"label", "value"}))):
+        return value.get("text", value.get("label"))
+    if isinstance(value, dict):
+        return {key: _texts(item) for key, item in value.items() if key in ("title", "detail", "label", "note", "unit", "before", "after") and item not in (None, "")}
+    return value
+
+
+def _same(problems, where, own, other):
+    if isinstance(own, str):
+        if not isinstance(other, str) or not other.strip():
+            problems.append(f"{where}: falta la traducción de «{own}»")
+            return
+        left = figures(other)
+        for token in figures(own):
+            match = next((item for item in left if readings(item) & readings(token)), None)
+            if match is None:
+                problems.append(f"{where}: falta el número {token} del original «{own}»")
+            else:
+                left.remove(match)
+        problems += [f"{where}: el número {token} no está en el original «{own}»" for token in left]
+    elif isinstance(own, list):
+        if not isinstance(other, list) or len(other) != len(own):
+            problems.append(f"{where}: debe tener {len(own)} elementos, como el original")
+            return
+        for i, (one, two) in enumerate(zip(own, other)):
+            _same(problems, f"{where}[{i}]", one, two)
+    elif not isinstance(other, dict):
+        problems.append(f"{where}: debe ser un objeto con {', '.join(own)}")
+    else:
+        problems += [f"{where}: sobra `{key}`; se traducen {', '.join(own)}" for key in other if key not in own]
+        for key, value in own.items():
+            _same(problems, f"{where}.{key}", value, other.get(key))
 
 
 def check_cover(problems, sizes):

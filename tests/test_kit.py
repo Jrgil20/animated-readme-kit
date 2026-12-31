@@ -152,6 +152,55 @@ class NewScenesTest(Case):
         self.assertEqual(len(found), 1, found)
         self.assertEqual(found.pop()[1:], (True, True))
 
+    def test_two_languages_share_one_file(self):
+        self.brief["badge"] = {"text": "Hack 3 · beta", "evidence": cite("Ordena facturas en 3 pasos.")}
+        del self.brief["code"], self.brief["limits"]
+        self.brief["scenes"] = ["hero", "metrics"]
+        alone = render(self.brief, self.repo, ART)
+        self.brief["translations"] = {"en": {
+            "tagline": "Sorts invoices in 3 steps, a much longer line that needs more rows than the original one does here",
+            "badge": "Hack 3 · beta stage", "metrics": [{"label": "Tokens used", "before": "Before", "after": "Now", "note": "Empty gets 50"}],
+        }}
+        check_brief(self.brief, self.repo)
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        for name, svg in files.items():
+            root = ET.fromstring(svg)
+            ns = "{http://www.w3.org/2000/svg}"
+            options = list(root.find(f".//{ns}switch"))
+            self.assertEqual([one.get("systemLanguage") for one in options], ["es", "en", None], name)
+            said = [" ".join("".join(node.itertext()) for node in one.iter(f"{ns}text")) for one in options]
+            self.assertEqual(said[0], said[2])
+            self.assertNotEqual(said[0], said[1])
+            # Cada clase con animación de cada idioma existe, y ninguna animación se define dos veces.
+            frames = re.findall(r"@keyframes ([\w-]+)", svg.split("@media (prefers-color-scheme")[0])
+            self.assertEqual(len(frames), len(set(frames)))
+            self.assertEqual(svg.count('class="art-a"'), 1 if name.startswith("hero") else 0)
+            self.assertIn('.ui [fill="#08090c"]{fill:#ffffff}', svg)
+        self.assertIn("10,900", files["metrics.svg"])
+        self.assertIn("10.900", files["metrics.svg"])
+        del self.brief["translations"]
+        self.assertEqual(render(self.brief, self.repo, ART), alone)
+
+    def test_an_english_readme_falls_back_to_english(self):
+        self.brief.update(lang="en", translations={"es": {"tagline": "Ordena en 3 pasos", "metrics": [{"label": "Tokens", "before": "Antes", "after": "Ahora", "note": "Vacía: 50"}]}})
+        svg = render(self.brief, self.repo, ART)["hero.svg"]
+        self.assertEqual(re.findall(r"<g systemLanguage=\"(\w+)", svg), ["es"])
+        self.assertLess(svg.index("Ordena en 3"), svg.index("Ordena facturas en 3", svg.index("<switch>")))
+
+    def test_translations_are_complete_and_keep_the_figures(self):
+        good = {"tagline": "Sorts invoices in 3 steps", "metrics": [{"label": "Tokens", "before": "Before", "after": "Now", "note": "Empty gets 50"}]}
+        for change, text in (
+            ({"tagline": "Sorts invoices in 4 steps"}, "el número 4 no está"), ({"tagline": "Sorts invoices"}, "falta el número 3"),
+            ({"tagline": None}, "falta la traducción"), ({"metrics": []}, "debe tener 1 elementos"), ({"badge": "New"}, "sobra `badge`"),
+            ({"metrics": [{"label": "Tokens", "before": "Before", "after": "Now"}]}, "note: falta la traducción"),
+        ):
+            self.brief["translations"] = {"en": {**good, **change}}
+            self.rejects(text, check_brief, self.brief, self.repo)
+        for lang in ("es", "fr"):
+            self.brief["translations"] = {lang: good}
+            self.rejects("distinto de `lang`", check_brief, self.brief, self.repo)
+
     def test_the_badge_is_typed_in_a_loop(self):
         def shown(text, second):
             css = typing(text, 8)

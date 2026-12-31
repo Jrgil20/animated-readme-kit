@@ -49,6 +49,11 @@ def as_theme(svg, theme):
     return svg.replace("(prefers-color-scheme:light)", "all" if theme == "light" else "not all")
 
 
+def as_language(svg, lang):
+    """Lo mismo con el idioma."""
+    return re.sub(r'systemLanguage="(\w+)"', lambda found: "" if found[1] == lang else 'systemLanguage=""', svg)
+
+
 def chrome(binary, source, *extra):
     done = subprocess.run([binary, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", *extra, source.as_uri()], capture_output=True, text=True, timeout=90)
     return done.stdout
@@ -63,17 +68,24 @@ def preview(files, folder, moments=(0.6, 3, 6.5)):
         for name, svg in files.items():
             w, h = (round(float(v)) for v in re.search(r'viewBox="0 0 (\S+) ([^"]+)"', svg).groups())
             stem = name.removesuffix(".svg")
+            languages = sorted(set(re.findall(r'systemLanguage="(\w+)"', svg)) | ({"en"} if "<switch>" in svg else set()))
+            for lang in languages:
+                target = folder / f"{stem}-{lang}.png"
+                source.write_text(page(as_theme(as_language(svg, lang), "dark"), stem, moments[-1]), encoding="utf-8")
+                chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--force-device-scale-factor=2", f"--screenshot={target}")
+                shots.append(target)
             for moment, theme in [*((moment, "dark") for moment in moments), (moments[-1], "light")]:
                 source.write_text(page(as_theme(svg, theme), stem, moment), encoding="utf-8")
                 target = folder / f"{stem}-{'light' if theme == 'light' else f'{moment:g}s'}.png"
                 chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--force-device-scale-factor=2", f"--screenshot={target}")
                 shots.append(target)
-            source.write_text(page(svg, stem, moments[-1]), encoding="utf-8")
-            dom = chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--dump-dom")
-            found = re.search(r'data-bad="([^"]*)"', dom)
-            if not found:
-                raise RuntimeError("Chrome no pudo medir la escena")
-            problems += json.loads(found.group(1).replace("&quot;", '"').replace("&amp;", "&"))
+            for lang in languages or [None]:
+                source.write_text(page(as_language(svg, lang), stem, moments[-1]), encoding="utf-8")
+                dom = chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--dump-dom")
+                found = re.search(r'data-bad="([^"]*)"', dom)
+                if not found:
+                    raise RuntimeError("Chrome no pudo medir la escena")
+                problems += json.loads(found.group(1).replace("&quot;", '"').replace("&amp;", "&"))
     if problems:
         raise Rejected([problem for problem in dict.fromkeys(problems)])
     return shots

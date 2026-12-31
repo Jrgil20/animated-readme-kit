@@ -77,6 +77,20 @@ Para ajustar un tamaño, añade a `cover` solo lo que cambia: `title` (20 a 56 p
 
 En un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y ejecuta `python -m readme_kit --refresh ruta/al/clon`. No gasta IA.
 
+### Dos idiomas
+
+Cada imagen puede llevar los textos en español y en inglés, y el navegador de quien mira elige. Se añaden en `translations`:
+
+```json
+"translations": {"en": {"tagline": "What it does", "badge": "Status", "flow": [{"title": "Step", "detail": "What happens"}]}}
+```
+
+- Usa `<switch>` y `systemLanguage`, que son parte de SVG: no hay JavaScript ni servidor.
+- Quien entiende español lo ve en español. Si no, en inglés. Con otro idioma, o en un navegador que no lo admita, queda el del README.
+- Probado en Chrome y Firefox. En Safari no se ha probado. Las versiones de Chrome anteriores a 2026 [no pasan el idioma a las imágenes](https://github.com/chromium/chromium/commit/f8298eed05ce8c4a933fdd5d8deb9c475139ee03) y muestran el del README.
+- La traducción debe estar completa y llevar las mismas cifras que el original. El kit no juzga si está bien escrita.
+- Solo cambia la imagen: el resto del README y las leyendas de `tour` siguen en su idioma.
+
 ## Cómo funciona
 
 <!-- animated-readme:start flow -->
