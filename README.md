@@ -35,7 +35,7 @@ Las escenas de esta página se generaron con el propio kit, con `--into .`. Su [
 
 ![Portada animada de Edge Clean Copilot](./examples/edge-clean-copilot/hero.svg)
 
-La tabla siguiente enlaza el resto de sus escenas.
+Hay siete más, con lo que se decidió en cada uno, en [la carpeta de ejemplos](examples/README.md).
 
 ## Qué escenas usar
 
