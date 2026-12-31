@@ -19,8 +19,8 @@ from PIL import Image
 from readme_kit import generate
 from readme_kit.__main__ import main, refresh, usable
 from readme_kit.assemble import END, START, insert, write
-from readme_kit.brief import SCENES, available, draft, shown_images
-from readme_kit.collect import inspect, parse_slug, safe_file
+from readme_kit.brief import SCENES, available, draft, images, shown_images
+from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
 from readme_kit.scenes import RENDER, aria, pick, render
@@ -407,8 +407,10 @@ class WriteTest(Case):
     def test_indented_example_and_line_endings_survive(self):
         example = f"    {START}\n    ejemplo\n    {END}\n"
         self.assertIn(example, insert(f"# demo\n\n{example}", self.files))
+        fenced = f"- Ejemplo\n~~~md\n{START}\nhttps://ejemplo.test ![x](a.png)\n{END}\n\n~~~\n"
         inside = f"{START}\n  https://ejemplo.test ![x](a.png)\n  {END}\n"
         for text in (
+            fenced,
             f"- Ejemplo:\n\n      {START}\n      https://ejemplo.test ![x](a.png)\n      {END}\n",
             f"- ~~~md\n  {inside}  ~~~\n",
             f"~~~\n    ~~~\n{START}\nhttps://ejemplo.test ![x](a.png)\n{END}\n~~~\n",
@@ -420,6 +422,9 @@ class WriteTest(Case):
         listed = "- Uno\n\n    [web](https://si.test)\n\nTexto\n    [seguido](https://tambien.test)\n"
         self.assertEqual(urls(listed), {"https://si.test", "https://tambien.test"})
         self.assertTrue(insert("\ufeffSin título\r\n", self.files).startswith("\ufeff" + START))
+        marked = insert("\ufeffSin título\r\n", self.files)
+        self.assertEqual(insert(marked, self.files), marked)
+        self.assertEqual(without_block(marked).strip("\ufeff\r\n"), "Sin título")
         final = insert("# demo\r\n\r\nUno.\r\nDos.\r\n", self.files)
         self.assertTrue(final.endswith("Uno.\r\nDos.\r\n"))
         self.assertEqual(final.count("\n"), final.count("\r\n"))
@@ -553,6 +558,8 @@ class CommandTest(Case):
 
 class LinksTest(unittest.TestCase):
     def test_code_and_reference_images(self):
+        self.assertEqual(images('<img src="a.png" alt="Uno" data-src="b.png" data-alt="Dos">'), [("Uno", "a.png")])
+        self.assertEqual(images("![Uno][s]\n\n[s]: a.png\n[s]: b.png\n"), [("Uno", "a.png")])
         self.assertEqual(urls("Texto\n\n    https://sangrado.test\n\n~~~~\nhttps://valla.test\n~~~\n~~~~\n"), set())
         self.assertEqual(shown_images("![Panel][s] y ![otra]\n\n[s]: ./app.png\n[otra]: b.png\n"), {"app.png", "b.png"})
 

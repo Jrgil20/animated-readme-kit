@@ -68,7 +68,9 @@ def markdown_lines(text):
             yield line, True
             continue
         item = re.match(r"\s*(?:[-*+]|\d{1,9}[.)])(?: |$)", wide)
-        while margins and indent < margins[-1] and (item or not paragraph):
+        # Un párrafo de la lista puede seguir sin sangría; una valla, un título, una cita o HTML la cierran.
+        breaks = item or not paragraph or bare.startswith(("```", "~~~", "#", ">", "<"))
+        while margins and indent < margins[-1] and breaks:
             margins.pop()
         margin = margins[-1] if margins else 0
         if indent - margin >= 4:
@@ -92,6 +94,9 @@ def markdown_lines(text):
 
 def split_block(readme):
     """(antes, después) del bloque del kit, o None si no hay. El kit las escribe sin sangría: las demás son un ejemplo."""
+    if readme.startswith("\ufeff"):
+        parts = split_block(readme[1:])
+        return parts and ("\ufeff" + parts[0], parts[1])
     found, at = [], 0
     for line, code in markdown_lines(readme):
         if not code and line.rstrip() in (START, END):

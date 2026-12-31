@@ -49,12 +49,12 @@ def images(markdown):
     """(texto alternativo, destino) de lo que el README enseña: ![a](b), ![a][ref], ![ref] y <img>."""
     text = without_code(markdown)
     found = IMAGE.findall(text)
-    targets = {name.casefold(): src for name, src in re.findall(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M)}
+    targets = {name.casefold(): src for name, src in reversed(re.findall(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M))}  # vale la primera
     for alt, name in re.findall(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()", text):
         if (name or alt).casefold() in targets:
             found.append((alt, targets[(name or alt).casefold()]))
     for tag in HTML_IMAGE.findall(text):
-        attributes = {key.lower(): unescape(value) for key, _, value in re.findall(r"""\b(src|alt)\s*=\s*(["'])(.*?)\2""", tag, re.I | re.S)}
+        attributes = {key.lower(): unescape(value) for key, _, value in re.findall(r"""(?<![\w-])(src|alt)\s*=\s*(["'])(.*?)\2""", tag, re.I | re.S)}
         if "src" in attributes:
             found.append((attributes.get("alt", ""), attributes["src"]))
     return found
