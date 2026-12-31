@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import generate
 from .assemble import write
-from .brief import MOST_SCENES, SCENES, available, draft
+from .brief import MOST_SCENES, SCENES, USES, available, draft
 from .collect import FOLDER, collect, from_checkout, parse_slug, without_block
 from .history import buckets, commit_days
 from .place import places, sections
@@ -64,16 +64,19 @@ def main(argv=None):
     parser.add_argument("--redo", action="store_true", help="pide a la IA un guion y una ilustración nuevos")
     parser.add_argument("--no-ai", action="store_true", help="borrador sin IA: guion deducido y fondo de plantilla")
     parser.add_argument("--scenes", help=f"escenas y orden, separadas por comas, o `all`: {', '.join(SCENES)}")
+    parser.add_argument("--for", dest="use", choices=list(USES), help="para qué es la portada: `repo`, la de su README (por defecto); `grid`, una tarjeta entre otras, como en un perfil")
     parser.add_argument("--refresh", metavar="CARPETA", help="regenera sin IA las escenas de un clon que ya las tiene")
     parser.add_argument("--workflow", action="store_true", help="imprime la acción semanal, fijada a esta versión del kit")
     parser.add_argument("--preview", action="store_true", help="captura las escenas con Chrome o Chromium")
     args = parser.parse_args(argv)
     if bool(args.repo) + bool(args.refresh) + args.workflow != 1:
         parser.error("indica usuario/repositorio, --refresh CARPETA o --workflow")
-    if not args.repo and (args.out or args.into or args.redo or args.no_ai or args.scenes or args.briefs or (args.workflow and args.preview)):
+    if not args.repo and (args.out or args.into or args.redo or args.no_ai or args.scenes or args.use or args.briefs or (args.workflow and args.preview)):
         parser.error("--refresh solo admite --preview, y --workflow va solo")
     if args.into and args.out:
         parser.error("elige --into o --out")
+    if args.into and args.use == "grid":
+        parser.error("`--for grid` es para otra página: usa --out y copia de ahí la portada")
     args.scenes = [name.strip() for name in (args.scenes or "").split(",") if name.strip()]
     if "all" in args.scenes and len(args.scenes) > 1:
         parser.error("`all` va solo")
@@ -101,12 +104,15 @@ def run(args):
     print("2/5 Guion")
     if args.no_ai:
         brief, art = usable(draft(repo), repo), None
+        generate.assign(brief, args.use or "repo")
     else:
         if script.exists() and not args.redo:
             brief = json.loads(script.read_text(encoding="utf-8"))
+            if args.use:
+                generate.assign(brief, args.use)
         else:
             need_ai()
-            brief = generate.write_brief(repo, lambda candidate: render(candidate, repo, BLANK))
+            brief = generate.write_brief(repo, lambda candidate: render(candidate, repo, BLANK), args.use or "repo")
             # Si ya hay un dibujo, el guion nuevo espera al suyo: un fallo no debe dejar una pareja descolocada.
             if not drawing.exists():
                 script.write_text(dump(brief), encoding="utf-8")

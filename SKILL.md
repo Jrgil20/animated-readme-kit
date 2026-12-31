@@ -10,7 +10,7 @@ Recibes un repositorio y entregas su README con las escenas puestas. Tú haces l
 ## Flujo
 
 1. **Prepara.** `pip install -r requirements.txt`. Para las capturas hace falta Chrome o Chromium; si no está en el `PATH`, indica su ruta en `CHROME`.
-2. **Lee.** Clona el repositorio con `python3 -m readme_kit usuario/repo --no-ai`. Queda en `.cache/usuario__repo`. Lee su README y **mira sus capturas**: la ilustración debe parecerse al producto real. Si transforma código o texto, busca en pruebas o informes una entrada y una salida reales para `code`.
+2. **Lee**, sabiendo para qué es la imagen (ver más abajo). Clona el repositorio con `python3 -m readme_kit usuario/repo --no-ai`. Queda en `.cache/usuario__repo`. Lee su README y **mira sus capturas**: la ilustración debe parecerse al producto real. Si transforma código o texto, busca en pruebas o informes una entrada y una salida reales para `code`.
 3. **Reparte.** Recorre los títulos del README y decide qué sección explica cada escena: va en `places`. Arriba queda solo la portada.
 4. **Escribe el guion** en `briefs/usuario__repo.json` según [`prompts/brief.md`](prompts/brief.md). Portada, `flow`, `metrics` y una sola demostración; `history`, solo si te la piden. El kit rechaza más de cuatro escenas o dos demostraciones. `lang` es `es` o `en`; para otro idioma, avisa a quien te lo pidió antes de seguir.
 5. **Dibuja la ilustración** en `briefs/usuario__repo.svg` según [`prompts/art.md`](prompts/art.md).
@@ -19,18 +19,24 @@ Recibes un repositorio y entregas su README con las escenas puestas. Tú haces l
 8. **Aplica** en un clon del repositorio, en una rama nueva: `python3 -m readme_kit usuario/repo --into ruta/al/clon`. Comprueba las citas contra ese clon. Si se detiene por un archivo ajeno o editado en `assets/readme/`, no lo borres: pregunta.
 9. **Enseña el resultado.** No subas la rama ni abras un pull request sin permiso.
 
-## Cambiar el tamaño de la portada
+## Para qué es la imagen
 
-Por defecto la letra se parece a la del README. No la cambies por tu cuenta. Si te lo piden, añade `cover` al guion con solo lo que cambia:
+Averígualo antes de escribir y dibujar; si no te lo dicen, es `repo`. Va en `cover.for` y decide el tamaño, lo que dice el texto y el detalle del dibujo.
+
+| `for` | Dónde va | Nombre, descripción, dibujo |
+|---|---|---|
+| `repo` | Portada del README de su repositorio: sola, bajo el título | 44 px, 19 px, 110 % |
+| `grid` | Tarjeta junto a otras, como en un perfil | 28 px, 17 px, 100 % |
+
+Para una tarjeta: `python3 -m readme_kit usuario/repo --for grid --out carpeta`. Usa `hero-mobile.svg` en las columnas y `hero.svg` si una va a todo el ancho. En las columnas miden lo mismo si la descripción no pasa de tres líneas. No la apliques con `--into`: es para otra página.
+
+Si te piden otro tamaño, añade a `cover` solo lo que cambia: `title` (20 a 56), `text` (14 a 22) o `art` (70 a 115).
 
 ```json
-"cover": {"title": 40, "text": 19, "art": 110}
+"cover": {"for": "repo", "title": 50}
 ```
 
-- `title`: 20 a 56 px, 28 por defecto. `text`: 14 a 22 px, 17 por defecto. `art`: 70 a 115 % del dibujo, 100 por defecto.
-- Si el proyecto ya usa el kit, edita `assets/readme/source/brief.json` en su clon y ejecuta `python3 -m readme_kit --refresh ruta/al/clon --preview`. No hace falta IA ni tocar código.
-- Para volver al tamaño normal, borra `cover`.
-- Si varias portadas van juntas, usa los mismos valores en todas. En el teléfono miden lo mismo si la descripción no pasa de tres líneas.
+Si el proyecto ya usa el kit, edita `assets/readme/source/brief.json` en su clon y ejecuta `python3 -m readme_kit --refresh ruta/al/clon --preview`. No hace falta IA ni tocar código. Para volver a lo normal, borra `cover`.
 
 ## Límites
 

@@ -1,6 +1,11 @@
 # Dibuja la ilustración animada del repositorio
 
-Devuelve **solo un SVG**. Va en la portada, a la derecha del título, sobre un fondo casi negro (`#08090c`) o blanco, según el tema de quien mira.
+Devuelve **solo un SVG**. Va en la portada, a la derecha del título (debajo, en el teléfono y en las tarjetas), sobre un fondo casi negro (`#08090c`) o blanco, según el tema de quien mira.
+
+**Piensa antes para qué es la imagen**: `cover.for` en el guion, `repo` si no aparece. Decide cuánto detalle cabe:
+
+- `repo`: portada del README de su propio repositorio. Va sola, a todo el ancho; el dibujo se ve a unos 350 px, y a unos 290 en el teléfono. Admite una escena con dos o tres planos.
+- `grid`: tarjeta entre otras de distintos proyectos, como en un perfil. El dibujo se ve a unos 280 px y compite con sus vecinas: una sola idea, pocas piezas y grandes, sin detalles finos.
 
 ## Qué dibujar
 

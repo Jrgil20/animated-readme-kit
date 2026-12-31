@@ -13,6 +13,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
+from .brief import USES, use
 from .collect import open_url, without_block
 from .verify import Rejected, check_art, check_brief
 
@@ -62,6 +63,17 @@ def between(text, start, end):
     return text[first : final + len(end)]
 
 
+def assign(brief, wanted):
+    """Anota el uso en el guion. `repo` es lo normal y no hace falta escribirlo."""
+    if not isinstance(brief.get("cover") or {}, dict):
+        return  # el control del guion lo rechaza con su motivo
+    sizes = {key: value for key, value in (brief.pop("cover", None) or {}).items() if key != "for"}
+    if wanted != "repo":
+        sizes = {"for": wanted, **sizes}
+    if sizes:
+        brief["cover"] = sizes
+
+
 def facts(repo):
     files = subprocess.run(["git", "-C", str(repo.path), "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
     images = [f for f in files if re.search(r"\.(png|jpe?g|webp)$", f, re.I)][:60]
@@ -70,12 +82,18 @@ def facts(repo):
     return f"{json.dumps(data, ensure_ascii=False, indent=2)}\n\n<readme>\n{without_block(repo.readme)[:README_LIMIT]}\n</readme>"
 
 
-def write_brief(repo, check):
-    prompt = (PROMPTS / "brief.md").read_text(encoding="utf-8") + "\n\n# Repositorio\n\n" + facts(repo)
+def purpose(name):
+    return f"\n\n# Para qué es la imagen\n\n`{name}`: {USES[name]['context']}\n"
+
+
+def write_brief(repo, check, wanted="repo"):
+    """`wanted` es el uso que pidió la persona: la IA lo recibe como contexto y no lo decide."""
+    prompt = (PROMPTS / "brief.md").read_text(encoding="utf-8") + purpose(wanted) + "\n# Repositorio\n\n" + facts(repo)
 
     def parse(answer):
         brief = json.loads(between(answer, "{", "}"))
         check_brief(brief, repo)
+        assign(brief, wanted)
         if "history" in brief:
             raise Rejected(["`history` solo la pide una persona: quítala"])
         check(brief)
@@ -85,7 +103,7 @@ def write_brief(repo, check):
 
 
 def draw_art(brief, repo):
-    prompt = (PROMPTS / "art.md").read_text(encoding="utf-8") + "\n\n# Guion\n\n" + json.dumps(brief, ensure_ascii=False, indent=2)
+    prompt = (PROMPTS / "art.md").read_text(encoding="utf-8") + purpose(use(brief)) + "\n# Guion\n\n" + json.dumps(brief, ensure_ascii=False, indent=2)
 
     def parse(answer):
         art = between(answer, "<svg", "</svg>")
