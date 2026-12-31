@@ -149,7 +149,7 @@ python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.ym
 Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
 
 ```yaml
-- uses: Jrgil20/animated-readme-kit@024b4ee404a4a2b2e861e158f9a86fb85b358fce
+- uses: Jrgil20/animated-readme-kit@5371676fa353a1f98d3ee10d1a0caa7eaf6a7a74
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.
