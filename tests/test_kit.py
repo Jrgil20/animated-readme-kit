@@ -25,7 +25,7 @@ from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
 from readme_kit.place import places
-from readme_kit.scenes import RENDER, aria, hero, pick, render, width
+from readme_kit.scenes import RENDER, aria, hero, pick, render, typing, width
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -151,6 +151,32 @@ class NewScenesTest(Case):
             found.add((re.search(r'viewBox="([^"]+)"', svg)[1], 'font-size="28"' in svg, 'font-size="17"' in svg))
         self.assertEqual(len(found), 1, found)
         self.assertEqual(found.pop()[1:], (True, True))
+
+    def test_the_badge_is_typed_in_a_loop(self):
+        def shown(text, second):
+            css = typing(text, 8)
+            total = float(re.search(r"\.pen\{animation:pen ([\d.]+)s", css)[1])
+            out = ""
+            for i, ch in enumerate(text):
+                frames = re.search(rf"@keyframes k{i}\{{(.*?)\}}\}}", css)
+                if frames:
+                    states = [(float(at) * total / 100, on) for at, on in re.findall(r"([\d.]+)%\{opacity:(\d)", frames[1] + "}")]
+                    ch = ch if [on for at, on in states if at <= second][-1] == "1" else ""
+                out += ch
+            return out.strip(), total
+
+        text = "1.er lugar · Hack 26"
+        total = shown(text, 0)[1]
+        seen = [shown(text, t / 10)[0] for t in range(int(total * 10))]
+        self.assertEqual((seen[0], seen[60]), ("", text))
+        self.assertGreater(seen.count(text) / len(seen), 0.7)
+        # Entre dos lecturas completas solo se borra el final; al acabar, todo.
+        full = [i for i, now in enumerate(seen) if now == text]
+        middle = [now for now in seen[full[0] : full[-1]] if now != text]
+        self.assertTrue(middle and all(now.startswith("1.er lugar ·") for now in middle))
+        self.assertEqual(shown(text, total - 0.1)[0].replace(" ", ""), "")
+        for odd in ("Beta", "Una palabra", "x"):
+            self.assertIn("infinite", typing(odd, 8))
 
     def test_cover_sizes_come_from_the_brief(self):
         usual = hero(self.brief, self.repo, False, ART)
