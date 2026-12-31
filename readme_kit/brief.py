@@ -15,9 +15,27 @@ MOTIFS = ["orbita", "senal", "blueprint"]
 SCENES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
 DEMOS = ["code", "terminal", "tour"]
 MOST_SCENES = 4
-# Medidas de la portada: (por defecto, mínimo, máximo). `title` y `text` en píxeles; `art`, en % del dibujo.
-# Por defecto acompaña al README, que GitHub escribe a 16 px con títulos de sección a 24.
-COVER = {"title": (28, 20, 56), "text": (17, 14, 22), "art": (100, 70, 115)}
+# Para qué es la imagen: decide el tamaño por defecto, y la IA que escribe y dibuja lo recibe tal cual.
+# `title` y `text` en píxeles; `art`, en % del dibujo.
+USES = {
+    "repo": {
+        "sizes": {"title": 44, "text": 19, "art": 110},
+        "context": (
+            "Es la portada del README de su propio repositorio. Va sola, a todo el ancho, justo debajo del título del README, "
+            "que GitHub escribe a 32 px, y encima del primer párrafo. Quien la ve ya está en el repositorio y acaba de leer el nombre: "
+            "la imagen debe añadir qué hace el proyecto, no repetir el título. El dibujo se ve a unos 350 px de ancho, y a unos 290 en el teléfono."
+        ),
+    },
+    "grid": {
+        "sizes": {"title": 28, "text": 17, "art": 100},
+        "context": (
+            "Es una tarjeta entre otras de distintos proyectos, por ejemplo en un perfil de GitHub, bajo un título de sección de 24 px. "
+            "Quien la ve aún no conoce el proyecto y compara varias de un vistazo: debe entenderse sola, sin el README al lado. "
+            "El dibujo se ve a unos 280 px de ancho: una sola idea, pocas piezas y grandes, sin detalles finos."
+        ),
+    },
+}
+LIMITS = {"title": (20, 56), "text": (14, 22), "art": (70, 115)}
 IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)")
 HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.I)
 NOT_A_SCREENSHOT = re.compile(r"logo|icon|badge|shield|banner|avatar|favicon", re.I)
@@ -44,9 +62,13 @@ def available(brief):
     return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
 
 
+def use(brief):
+    return (brief.get("cover") or {}).get("for", "repo")
+
+
 def cover(brief):
-    """Medidas de la portada: las del guion y, donde no diga nada, las de siempre."""
-    return {key: (brief.get("cover") or {}).get(key, usual) for key, (usual, _, _) in COVER.items()}
+    """Medidas de la portada: las del guion y, donde no diga nada, las propias de su uso."""
+    return {**USES[use(brief)]["sizes"], **{key: value for key, value in (brief.get("cover") or {}).items() if key != "for"}}
 
 
 def clean_path(src):

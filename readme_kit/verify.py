@@ -9,7 +9,7 @@ import re
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 
-from .brief import COVER, ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
+from .brief import ACCENTS, DEMOS, LIMITS, MOST_SCENES, MOTIFS, SCENES, USES, available, plain
 from .collect import safe_file, without_block
 from .evidence import contains, contains_code, figures, matched, read_source, readings, values_in
 from .links import anchors, urls
@@ -210,12 +210,13 @@ def check_places(problems, repo, places):
 
 def check_cover(problems, sizes):
     for key, value in sizes.items():
-        if key not in COVER:
-            problems.append(f"cover: campo desconocido `{key}`; hay: {', '.join(COVER)}")
-            continue
-        usual, least, most = COVER[key]
-        if type(value) is not int or not least <= value <= most:
-            problems.append(f"cover.{key}: debe ser un entero entre {least} y {most}; por defecto, {usual}")
+        if key == "for":
+            if value not in list(USES):
+                problems.append(f"cover.for: debe ser uno de {list(USES)}")
+        elif key not in LIMITS:
+            problems.append(f"cover: campo desconocido `{key}`; hay: for, {', '.join(LIMITS)}")
+        elif type(value) is not int or not LIMITS[key][0] <= value <= LIMITS[key][1]:
+            problems.append(f"cover.{key}: debe ser un entero entre {LIMITS[key][0]} y {LIMITS[key][1]}")
 
 
 def check_scenes(problems, brief, gallery):

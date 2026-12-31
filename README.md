@@ -56,19 +56,24 @@ Arriba queda solo la portada. Las demás van bajo el título de la sección que 
 
 Si el guion no dice nada, el código usa la sección de donde salen más citas de esa escena; si salen de la introducción, queda junto a la portada. Para moverla, cambia `places`: si la mueves a mano, la próxima actualización la devuelve a su sitio. Si renombras una sección que aparece en `places`, la actualización falla y te dice cuáles hay.
 
-### Tamaño de la portada
+### Para qué es la portada
 
-La letra de la portada se parece a la del README: 17 px la descripción y 28 el nombre. Para cambiarla, añade `cover` al guion con lo que quieras ajustar:
+No es lo mismo la portada de un repositorio que una tarjeta en un perfil. El guion lo dice en `cover.for`, y la IA que escribe y dibuja lo recibe como contexto.
 
-```json
-"cover": {"title": 40, "text": 19, "art": 110}
+| `for` | Dónde va | Nombre | Descripción | Dibujo |
+|---|---|---|---|---|
+| `repo`, por defecto | Sola, bajo el título del README | 44 px | 19 px | 110 % |
+| `grid` | Junto a otras, como en un perfil | 28 px | 17 px | 100 % |
+
+```bash
+python -m readme_kit usuario/repo --for grid --out tarjeta   # `hero-mobile.svg` es la tarjeta
 ```
 
-| Campo | Qué mide | Por defecto | Rango |
-|---|---|---|---|
-| `title` | Nombre, en píxeles. Si no cabe, se reduce | 28 | 20 a 56 |
-| `text` | Descripción, en píxeles | 17 | 14 a 22 |
-| `art` | Dibujo, en % de su tamaño normal | 100 | 70 a 115 |
+Para ajustar un tamaño, añade a `cover` solo lo que cambia: `title` (20 a 56 px; si no cabe, se reduce), `text` (14 a 22 px) o `art` (70 a 115 %).
+
+```json
+"cover": {"for": "repo", "title": 50}
+```
 
 En un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y ejecuta `python -m readme_kit --refresh ruta/al/clon`. No gasta IA.
 
@@ -126,6 +131,7 @@ python -m readme_kit usuario/repo --into ../mi-clon     # escribe en tu clon, si
 | `--workflow` | Imprime la acción semanal, fijada a esta versión del kit |
 | `--scenes` | Elige las escenas y su orden; `all` las genera todas como muestrario |
 | `--redo` | Pide a la IA otro guion y otra ilustración |
+| `--for` | Para qué es la portada: `repo` o `grid` |
 | `--no-ai` | Borrador sin IA, con fondo de plantilla |
 | `--out` | Cambia la carpeta de salida |
 | `--briefs` | Cambia la carpeta de guiones e ilustraciones |
@@ -143,7 +149,7 @@ python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.ym
 Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
 
 ```yaml
-- uses: Jrgil20/animated-readme-kit@09aeabc0493310ca7712dcb444a3f0a9c81972c4
+- uses: Jrgil20/animated-readme-kit@024b4ee404a4a2b2e861e158f9a86fb85b358fce
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.

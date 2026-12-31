@@ -147,24 +147,44 @@ class NewScenesTest(Case):
         """Con una línea de descripción o con tres, varias portadas juntas miden lo mismo."""
         found = set()
         for text in ("Corta.", "Una descripción bastante más larga que ocupa tres líneas dentro de la portada del teléfono, sin pasarse de ahí."):
-            svg = hero({**self.brief, "tagline": {**self.brief["tagline"], "text": text}}, self.repo, True, ART)
+            svg = hero({**self.brief, "cover": {"for": "grid"}, "tagline": {**self.brief["tagline"], "text": text}}, self.repo, True, ART)
             found.add((re.search(r'viewBox="([^"]+)"', svg)[1], 'font-size="28"' in svg, 'font-size="17"' in svg))
         self.assertEqual(len(found), 1, found)
         self.assertEqual(found.pop()[1:], (True, True))
 
     def test_cover_sizes_come_from_the_brief(self):
         usual = hero(self.brief, self.repo, False, ART)
-        self.brief["cover"] = {"title": 28, "text": 17, "art": 100}
-        self.assertEqual(hero(self.brief, self.repo, False, ART), usual)
+        for same in ({"for": "repo"}, {"title": 44, "text": 19, "art": 110}):
+            self.brief["cover"] = same
+            self.assertEqual(hero(self.brief, self.repo, False, ART), usual)
+        self.brief["cover"] = {"for": "grid"}
+        self.assertIn('font-size="28"', hero(self.brief, self.repo, False, ART))
         self.brief["cover"] = {"title": 40}
         check_brief(self.brief, self.repo)
         for narrow in (False, True):
             svg = hero(self.brief, self.repo, narrow, ART)
             self.assertIn('font-size="40"', svg)
-            self.assertIn('font-size="17"', svg)
+            self.assertIn('font-size="19"', svg)
+
+    def test_the_ai_is_told_what_the_image_is_for(self):
+        for wanted, clue in (("repo", "justo debajo del título del README"), ("grid", "Es una tarjeta entre otras")):
+            asked = []
+            answers = [json.dumps({**self.brief, "cover": {"for": "repo"}}), ART]
+            with mock.patch.object(generate, "ask", lambda prompt: asked.append(prompt) or answers[len(asked) - 1]):
+                brief = generate.write_brief(self.repo, lambda _: None, wanted)
+                generate.draw_art(brief, self.repo)
+            self.assertEqual(brief.get("cover", {}).get("for", "repo"), wanted)
+            for prompt in asked:
+                self.assertIn(f"# Para qué es la imagen\n\n`{wanted}`: ", prompt)
+                self.assertIn(clue, prompt)
+
+    def test_a_card_is_for_another_page(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
+            main(["acme/demo", "--for", "grid", "--into", str(self.path)])
+        self.assertIn("--for grid", said.getvalue())
 
     def test_cover_rejects_what_it_cannot_draw(self):
-        for sizes, text in (({"title": 90}, "entre 20 y 56"), ({"text": "19"}, "entre 14 y 22"), ({"art": True}, "entre 70 y 115"), ({"letra": 20}, "desconocido `letra`"), ([], "debe ser un objeto")):
+        for sizes, text in (({"title": 90}, "entre 20 y 56"), ({"text": "19"}, "entre 14 y 22"), ({"art": True}, "entre 70 y 115"), ({"for": "poster"}, "cover.for"), ({"for": ["repo"]}, "cover.for"), ({"letra": 20}, "desconocido `letra`"), ([], "debe ser un objeto")):
             self.brief["cover"] = sizes
             self.rejects(text, check_brief, self.brief, self.repo)
 
