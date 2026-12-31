@@ -19,6 +19,19 @@ Recibes un repositorio y entregas su README con las escenas puestas. Tú haces l
 8. **Aplica** en un clon del repositorio, en una rama nueva: `python3 -m readme_kit usuario/repo --into ruta/al/clon`. Comprueba las citas contra ese clon. Si se detiene por un archivo ajeno o editado en `assets/readme/`, no lo borres: pregunta.
 9. **Enseña el resultado.** No subas la rama ni abras un pull request sin permiso.
 
+## Cambiar el tamaño de la portada
+
+Por defecto la letra se parece a la del README. No la cambies por tu cuenta. Si te lo piden, añade `cover` al guion con solo lo que cambia:
+
+```json
+"cover": {"title": 40, "text": 19, "art": 110}
+```
+
+- `title`: 20 a 56 px, 28 por defecto. `text`: 14 a 22 px, 17 por defecto. `art`: 70 a 115 % del dibujo, 100 por defecto.
+- Si el proyecto ya usa el kit, edita `assets/readme/source/brief.json` en su clon y ejecuta `python3 -m readme_kit --refresh ruta/al/clon --preview`. No hace falta IA ni tocar código.
+- Para volver al tamaño normal, borra `cover`.
+- Si varias portadas van juntas, usa los mismos valores en todas. En el teléfono miden lo mismo si la descripción no pasa de tres líneas.
+
 ## Límites
 
 - `code` lleva fragmentos existentes, no ejemplos escritos por ti. Elige un caso típico, no el mejor, y dilo.

@@ -15,6 +15,9 @@ MOTIFS = ["orbita", "senal", "blueprint"]
 SCENES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
 DEMOS = ["code", "terminal", "tour"]
 MOST_SCENES = 4
+# Medidas de la portada: (por defecto, mínimo, máximo). `title` y `text` en píxeles; `art`, en % del dibujo.
+# Por defecto acompaña al README, que GitHub escribe a 16 px con títulos de sección a 24.
+COVER = {"title": (28, 20, 56), "text": (17, 14, 22), "art": (100, 70, 115)}
 IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)")
 HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.I)
 NOT_A_SCREENSHOT = re.compile(r"logo|icon|badge|shield|banner|avatar|favicon", re.I)
@@ -39,6 +42,11 @@ def without_code(markdown):
 
 def available(brief):
     return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+
+
+def cover(brief):
+    """Medidas de la portada: las del guion y, donde no diga nada, las de siempre."""
+    return {key: (brief.get("cover") or {}).get(key, usual) for key, (usual, _, _) in COVER.items()}
 
 
 def clean_path(src):

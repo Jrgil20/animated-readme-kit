@@ -56,6 +56,22 @@ Arriba queda solo la portada. Las demás van bajo el título de la sección que 
 
 Si el guion no dice nada, el código usa la sección de donde salen más citas de esa escena; si salen de la introducción, queda junto a la portada. Para moverla, cambia `places`: si la mueves a mano, la próxima actualización la devuelve a su sitio. Si renombras una sección que aparece en `places`, la actualización falla y te dice cuáles hay.
 
+### Tamaño de la portada
+
+La letra de la portada se parece a la del README: 17 px la descripción y 28 el nombre. Para cambiarla, añade `cover` al guion con lo que quieras ajustar:
+
+```json
+"cover": {"title": 40, "text": 19, "art": 110}
+```
+
+| Campo | Qué mide | Por defecto | Rango |
+|---|---|---|---|
+| `title` | Nombre, en píxeles. Si no cabe, se reduce | 28 | 20 a 56 |
+| `text` | Descripción, en píxeles | 17 | 14 a 22 |
+| `art` | Dibujo, en % de su tamaño normal | 100 | 70 a 115 |
+
+En un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y ejecuta `python -m readme_kit --refresh ruta/al/clon`. No gasta IA.
+
 ## Cómo funciona
 
 <!-- animated-readme:start flow -->
@@ -127,7 +143,7 @@ python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.ym
 Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
 
 ```yaml
-- uses: Jrgil20/animated-readme-kit@6b4004ba8bdee391f5c631bff19a57e941bd075c
+- uses: Jrgil20/animated-readme-kit@09aeabc0493310ca7712dcb444a3f0a9c81972c4
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.

@@ -13,7 +13,7 @@ from html import escape
 
 from PIL import Image
 
-from .brief import DEMOS, available, shown_images
+from .brief import DEMOS, available, cover, shown_images
 from .collect import safe_file, without_block
 from .history import UNITS, buckets, commit_days, name
 
@@ -195,11 +195,15 @@ def blueprint(w, h, accent):
 MOTIFS = {"orbita": orbita, "senal": senal, "blueprint": blueprint}
 
 
-def place_art(art, w, top):
+ART_WIDE, ART_NARROW = 0.9, 0.85
+
+
+def place_art(art, w, top, scale):
     """Coloca la ilustración de la IA: a la derecha en escritorio, bajo el texto en el teléfono."""
     inner = re.sub(r"^.*?<svg[^>]*>|</svg>\s*$", "", art.strip(), flags=re.S)
-    x, y, k = (w - 400, 18, 1.06) if w == WIDE else (24, top, (NARROW - 48) / 360)
-    return f'<svg x="{x}" y="{y:g}" width="{360 * k:.0f}" height="{270 * k:.0f}" viewBox="0 0 360 270">{inner}</svg>'
+    k = scale * (ART_WIDE if w == WIDE else ART_NARROW)
+    x, y = (w - 44 - 360 * k, top) if w == WIDE else ((w - 360 * k) / 2, top)
+    return f'<svg x="{x:g}" y="{y:g}" width="{360 * k:.0f}" height="{270 * k:.0f}" viewBox="0 0 360 270">{inner}</svg>'
 
 
 # ------------------------------- ESCENAS ------------------------------
@@ -228,11 +232,14 @@ def language_bar(languages, x, y, w, words, columns):
 def hero(brief, repo, narrow=False, art=None):
     accent, words = PALETTE[brief["accent"]], WORDS[brief["lang"]]
     w, pad = (NARROW, 26) if narrow else (WIDE, 44)
-    room = w - 2 * pad if narrow else (390 if art else 520)
+    sizes = cover(brief)
+    scale = sizes["art"] / 100
+    # Un dibujo más grande deja menos sitio al texto, para que no se pisen.
+    room = w - 2 * pad if narrow else (min(400, w - 2 * pad - 28 - 360 * ART_WIDE * scale) if art else 520)
     wave = brief["motif"] == "senal" and not art
     has_languages = bool(sum(repo.languages.values()))
-    size, title_rows = headline(brief["title"], 40 if narrow else 56, room - (90 if narrow and not art else 0))
-    text_size = 16 if narrow else 19
+    size, title_rows = headline(brief["title"], sizes["title"], room - (90 if narrow and not art else 0))
+    text_size = sizes["text"]
     rows = wrap(brief["tagline"]["text"], text_size, room, 6 if narrow or art else 4, split=True)
     kicker = brief.get("badge", {}).get("text", "")
     y = 58 if narrow else 66
@@ -256,11 +263,17 @@ def hero(brief, repo, narrow=False, art=None):
         y += text_size * 1.45
         body.append(f'<g class="rise" style="animation-delay:{300 + i * 160}ms">{label(pad, y, row, text_size, MUTED)}</g>')
     picture = ""
-    if art:
-        picture = place_art(art, w, y + 14)
-        y = y + 14 + 270 * (NARROW - 48) / 360 - 14 if narrow else max(y, 284)
+    if art and narrow:
+        # Sitio para tres líneas aunque haya menos: así varias portadas juntas miden lo mismo.
+        y += max(3 - len(rows), 0) * text_size * 1.45
+        picture = place_art(art, w, y + 14, scale)
+        y += 270 * ART_NARROW * scale
+    elif art:
+        picture = place_art(art, w, 16, scale)
+        y = max(y, 240, 16 + 270 * ART_WIDE * scale - 19)
     bar_y = y + 40 + (30 if wave else 0)
     bars, extra = language_bar(repo.languages, pad, bar_y, w - 2 * pad, words, 2 if narrow else 4) if has_languages else ("", 0)
+    extra = max(extra, 40) if art and narrow and has_languages else extra
     h = bar_y + 28 + extra if has_languages else y + (90 if wave else 44)
     h = max(h, 250 if not narrow else 0)
     motif_style, motif = ("", picture) if art else MOTIFS[brief["motif"]](w, h if not has_languages else bar_y + 44, accent)
