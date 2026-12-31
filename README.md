@@ -23,7 +23,7 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
-Las escenas de esta página se generaron con el propio kit, con `--into .`. Su [guion](briefs/NodoSapien__animated-readme-kit.json) pasa los mismos controles que cualquier otro. La CI falla si una de sus citas desaparece de este texto o si los archivos no salen iguales del código actual.
+Las escenas de esta página se generaron con el propio kit, con `--into .`. Su [guion](briefs/Jrgil20__animated-readme-kit.json) pasa los mismos controles que cualquier otro. La CI falla si una de sus citas desaparece de este texto o si los archivos no salen iguales del código actual.
 
 ## Ejemplos
 
@@ -114,8 +114,6 @@ En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si
 
 También sirve de alarma: si tu README deja de decir algo que una escena afirma, la acción falla y te dice qué frase cambió.
 
-Mientras este repositorio sea privado, solo podrán usar la acción los repositorios a los que NodoSapien les dé acceso.
-
 ## Límites
 
 - Trabaja con README en Markdown, y los textos fijos de las escenas están en español e inglés.
@@ -138,4 +136,4 @@ No es el primer proyecto que une IA y README animado: [Jano](https://github.com/
 
 ## Licencia
 
-MIT. Las capturas y los nombres de los ejemplos pertenecen a sus proyectos.
+[Apache 2.0](LICENSE) · © 2026 Jesus Rodolfo Gil Farias (NodoSapien). Puedes usarlo y modificarlo. Si distribuyes una versión tuya, conserva la licencia y el archivo [`NOTICE`](NOTICE), e indica en los archivos qué cambiaste. Las capturas y los nombres de los ejemplos pertenecen a sus proyectos.
