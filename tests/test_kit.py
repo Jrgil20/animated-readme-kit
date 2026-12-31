@@ -4,6 +4,7 @@ import http.server
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,7 @@ from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
 from readme_kit.place import places
-from readme_kit.scenes import RENDER, aria, pick, render
+from readme_kit.scenes import hero, RENDER, aria, pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -141,6 +142,15 @@ class NewScenesTest(Case):
     def test_rejects_limit_without_source(self):
         self.brief["limits"][0]["detail"] = "Obtiene 40"
         self.rejects("el número 40", check_brief, self.brief, self.repo)
+
+    def test_mobile_covers_share_height_and_text_size(self):
+        """Con una línea de descripción o con tres, varias portadas juntas miden lo mismo."""
+        found = set()
+        for text in ("Corta.", "Una descripción bastante más larga que ocupa tres líneas dentro de la portada del teléfono, sin pasarse de ahí."):
+            svg = hero({**self.brief, "tagline": {**self.brief["tagline"], "text": text}}, self.repo, True, ART)
+            found.add((re.search(r'viewBox="([^"]+)"', svg)[1], 'font-size="28"' in svg, 'font-size="17"' in svg))
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found.pop()[1:], (True, True))
 
     def test_links_are_escaped_and_wrap_the_hero(self):
         out = insert(README, render(self.brief, self.repo, ART), [{"text": "<b>", "url": "https://demo.test/?a=1&b=2"}])
