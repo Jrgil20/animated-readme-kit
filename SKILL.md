@@ -38,6 +38,14 @@ Si te piden otro tamaño, añade a `cover` solo lo que cambia: `title` (20 a 56)
 
 Si el proyecto ya usa el kit, edita `assets/readme/source/brief.json` en su clon y ejecuta `python3 -m readme_kit --refresh ruta/al/clon --preview`. No hace falta IA ni tocar código. Para volver a lo normal, borra `cover`.
 
+## Dos idiomas
+
+Añade `translations` al guion con los textos en el otro idioma (`es` o `en`); el formato está en [`prompts/brief.md`](prompts/brief.md). Cada SVG lleva los dos y el navegador elige, sin JavaScript. El kit rechaza una traducción incompleta o con cifras distintas, pero no sabe si está bien escrita: **léela tú**. `--preview` deja una captura por idioma (`*-es.png`, `*-en.png`): mira las dos.
+
+Solo cambian las imágenes. El texto del README, el alternativo y las leyendas de `tour` siguen en su idioma.
+
+Para añadirlo a un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y usa `--refresh`.
+
 ## Límites
 
 - `code` lleva fragmentos existentes, no ejemplos escritos por ti. Elige un caso típico, no el mejor, y dilo.

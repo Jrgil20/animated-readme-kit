@@ -118,5 +118,33 @@
       "text": "Límites",
       "url": "#límites"
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "tagline": "Give it a GitHub repository and get its README back with animated SVG scenes.",
+      "badge": "Scenes made with the kit itself",
+      "flow": [
+        {
+          "title": "Read",
+          "detail": "README, languages and images"
+        },
+        {
+          "title": "Script",
+          "detail": "AI picks scenes and cites its sources"
+        },
+        {
+          "title": "Illustration",
+          "detail": "AI draws one unique to the project"
+        },
+        {
+          "title": "Checks",
+          "detail": "Code reviews quotes, figures and SVG"
+        },
+        {
+          "title": "README",
+          "detail": "Each scene in the section it explains"
+        }
+      ]
+    }
+  }
 }

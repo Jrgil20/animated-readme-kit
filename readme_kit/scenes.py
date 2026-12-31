@@ -11,6 +11,7 @@ import re
 import zlib
 from decimal import Decimal
 from html import escape
+from types import SimpleNamespace
 
 from PIL import Image
 
@@ -124,15 +125,86 @@ def light(style, body):
     return "@media (prefers-color-scheme:light){" + "".join(rules) + "}\n" if rules else ""
 
 
+class Drawing(str):
+    """El SVG terminado, con sus piezas a mano para juntar varios idiomas en un archivo."""
+
+
 def document(w, h, title, style, body, picture="", themed=True):
     """`picture` es la ilustración de la IA: trae sus propios colores y no se traduce."""
-    body = f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1:g}" rx="10" fill="{BG}" stroke="{LINE}"/>\n{body}'
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h:g}" viewBox="0 0 {w} {h:g}" role="img" aria-label="{escape(title)}">\n'
-        f"<title>{escape(title)}</title>\n<style>\nsvg{{font-family:{SANS}}}\n{style}\n{light(style, body) if themed else ''}"
+    return compose({None: SimpleNamespace(w=w, h=h, title=title, style=style, body=body, picture=picture, themed=themed)})
+
+
+def compose(parts):
+    """Un SVG con lo de `parts`: {idioma: piezas}, con el original primero. Con un solo idioma no hay nada que elegir.
+
+    El navegador escoge con `<switch>` y `systemLanguage`, que también funcionan cuando el SVG es una imagen.
+    """
+    lang, main = next(iter(parts.items()))
+    w, h = main.w, max(part.h for part in parts.values())
+    frame = f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1:g}" rx="10" fill="{BG}" stroke="{LINE}"/>'
+    style = "\n".join(part.style + "\n" + (light(part.style, frame + part.body) if part.themed else "") for part in parts.values())
+    body = main.body
+    if len(parts) > 1:
+        # Chrome muestra la primera opción que la persona entienda, no la que prefiere: el español va delante
+        # porque muchos hispanohablantes tienen también el inglés en su lista, y al revés es raro.
+        order = sorted(parts, key=lambda name: name != "es")
+        options = [f'<g systemLanguage="{name}">\n{parts[name].body}\n</g>' for name in order]
+        # Sin coincidencia, o si el visor no entiende la condición, queda el idioma original.
+        options.append(f"<g>\n{main.body}\n</g>")
+        if order[-1] == lang:
+            del options[-2]
+        body = "<switch>\n" + "\n".join(options) + "\n</switch>"
+    body = f'{frame}\n{body}'
+    drawing = Drawing(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h:g}" viewBox="0 0 {w} {h:g}" role="img" aria-label="{escape(main.title)}">\n'
+        f"<title>{escape(main.title)}</title>\n<style>\nsvg{{font-family:{SANS}}}\n{style}"
         "@media (prefers-reduced-motion:reduce){*{animation:none!important}}\n</style>\n"
-        f'<g class="ui">\n{body}\n</g>\n{picture}</svg>\n'
+        f'<g class="ui">\n{body}\n</g>\n{main.picture}</svg>\n'
     )
+    drawing.parts = main
+    return drawing
+
+
+def renamed(part, suffix):
+    """Las mismas piezas con sus clases, animaciones e ids propios, para convivir con otro idioma en un archivo."""
+    names = set(re.findall(r"@keyframes ([\w-]+)", part.style)) | set(re.findall(r"\.([a-zA-Z][\w-]*)(?=[\s,{:.])", part.style))
+    ids = set(re.findall(r'\bid="([^"]+)"', part.body))
+    def css(text):
+        text = re.sub(r"(@keyframes |\.|animation:|animation-name:)([a-zA-Z][\w-]*)", lambda m: m[1] + m[2] + (suffix if m[2] in names else ""), text)
+        return re.sub(r"url\(#([^)]+)\)", lambda m: f"url(#{m[1]}{suffix if m[1] in ids else ''})", text)
+    body = re.sub(r'\bclass="([^"]+)"', lambda m: 'class="' + " ".join(name + (suffix if name in names else "") for name in m[1].split()) + '"', part.body)
+    body = re.sub(r'\b(id="|href="#)([^"]+)"', lambda m: f'{m[1]}{m[2]}{suffix if m[2] in ids else ""}"', body)
+    body = re.sub(r'\b(style|clip-path|mask|fill|stroke)="([^"]*)"', lambda m: f'{m[1]}="{css(m[2])}"', body)
+    return SimpleNamespace(**{**vars(part), "style": css(part.style), "body": body})
+
+
+def translated(brief, lang):
+    """El guion con los textos de `translations[lang]` en su sitio. Lo que no se tradujo queda igual."""
+    def merge(own, other):
+        if isinstance(own, dict) and isinstance(other, dict):
+            return {**own, **{key: merge(own.get(key), value) for key, value in other.items()}}
+        if isinstance(own, dict):  # una afirmación (`text`) o un lado de una comparación (`label`)
+            return {**own, "text" if "text" in own else "label": other}
+        if isinstance(own, list):
+            return [merge(one, two) for one, two in zip(own, other, strict=True)]
+        return other
+    return {**merge({key: value for key, value in brief.items() if key != "translations"}, brief["translations"][lang]), "lang": lang}
+
+
+def draw(name, brief, repo, narrow=False, art=None):
+    """Una escena en todos los idiomas del guion."""
+    def one(wanted, least=0):
+        return RENDER[name](wanted, repo, narrow, art, least) if name == "hero" else RENDER[name](wanted, repo, narrow)
+    own, others = one(brief), brief.get("translations") or {}
+    versions = {brief["lang"]: brief, **{lang: translated(brief, lang) for lang in others}}
+    drawn = {lang: one(version) for lang, version in versions.items()}
+    if len({part.parts.body for part in drawn.values()}) == 1:
+        return own
+    if name == "hero":
+        # El dibujo es común: todas las versiones reservan las líneas de la descripción más larga.
+        least = max(part.parts.rows for part in drawn.values())
+        drawn = {lang: one(version, least) for lang, version in versions.items()}
+    return compose({lang: part.parts if lang == brief["lang"] else renamed(part.parts, f"-{lang}") for lang, part in drawn.items()})
 
 
 RISE = "@keyframes rise{from{opacity:0;transform:translateY(10px)}}.rise{animation:rise .7s ease-out backwards}"
@@ -266,7 +338,8 @@ def language_bar(languages, x, y, w, words, columns):
     return "\n".join(parts), math.ceil(len(shown) / columns) * 20
 
 
-def hero(brief, repo, narrow=False, art=None):
+def hero(brief, repo, narrow=False, art=None, least=0):
+    """`least`: líneas que se reservan para la descripción, aunque ocupe menos."""
     accent, words = PALETTE[brief["accent"]], WORDS[brief["lang"]]
     w, pad = (NARROW, 26) if narrow else (WIDE, 44)
     sizes = cover(brief)
@@ -302,9 +375,9 @@ def hero(brief, repo, narrow=False, art=None):
         y += text_size * 1.45
         body.append(f'<g class="rise" style="animation-delay:{300 + i * 160}ms">{label(pad, y, row, text_size, MUTED)}</g>')
     picture = ""
+    # En el teléfono, sitio para tres líneas aunque haya menos: así varias portadas juntas miden lo mismo.
+    y += max(max(least, 3 if art and narrow else 0) - len(rows), 0) * text_size * 1.45
     if art and narrow:
-        # Sitio para tres líneas aunque haya menos: así varias portadas juntas miden lo mismo.
-        y += max(3 - len(rows), 0) * text_size * 1.45
         picture = place_art(art, w, y + 14, scale)
         y += 270 * ART_NARROW * scale
     elif art:
@@ -322,7 +395,9 @@ def hero(brief, repo, narrow=False, art=None):
     )
     title = f"{brief['title']}: {brief['tagline']['text']}"
     behind = "" if art else motif + "\n"
-    return document(w, h, title, style, behind + "\n".join(body) + "\n" + bars, picture=picture)
+    drawing = document(w, h, title, style, behind + "\n".join(body) + "\n" + bars, picture=picture)
+    drawing.parts.rows = len(rows)
+    return drawing
 
 
 def flow(brief, repo, narrow=False):
@@ -712,9 +787,8 @@ def render(brief, repo, art=None):
     """Devuelve {archivo: svg}, en el orden en que irán en el README, en ancho de escritorio y de teléfono."""
     files = {}
     for name in pick(brief, repo):
-        extra = {"art": art} if name == "hero" else {}
-        files[f"{name}.svg"] = RENDER[name](brief, repo, **extra)
-        files[f"{name}-mobile.svg"] = RENDER[name](brief, repo, narrow=True, **extra)
+        files[f"{name}.svg"] = draw(name, brief, repo, art=art)
+        files[f"{name}-mobile.svg"] = draw(name, brief, repo, True, art)
     return files
 
 

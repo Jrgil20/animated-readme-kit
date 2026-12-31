@@ -77,6 +77,20 @@ Para ajustar un tamaño, añade a `cover` solo lo que cambia: `title` (20 a 56 p
 
 En un proyecto que ya usa el kit, edita `assets/readme/source/brief.json` y ejecuta `python -m readme_kit --refresh ruta/al/clon`. No gasta IA.
 
+### Dos idiomas
+
+Cada imagen puede llevar los textos en español y en inglés, y el navegador de quien mira elige. Se añaden en `translations`:
+
+```json
+"translations": {"en": {"tagline": "What it does", "badge": "Status", "flow": [{"title": "Step", "detail": "What happens"}]}}
+```
+
+- Usa `<switch>` y `systemLanguage`, que son parte de SVG: no hay JavaScript ni servidor.
+- Quien entiende español lo ve en español. Si no, en inglés. Con otro idioma, o en un navegador que no lo admita, queda el del README.
+- Probado en Chrome y Firefox. En Safari no se ha probado. Las versiones de Chrome anteriores a 2026 [no pasan el idioma a las imágenes](https://github.com/chromium/chromium/commit/f8298eed05ce8c4a933fdd5d8deb9c475139ee03) y muestran el del README.
+- La traducción debe estar completa y llevar las mismas cifras que el original. El kit no juzga si está bien escrita.
+- Solo cambia la imagen: el resto del README y las leyendas de `tour` siguen en su idioma.
+
 ## Cómo funciona
 
 <!-- animated-readme:start flow -->
@@ -149,7 +163,7 @@ python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.ym
 Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
 
 ```yaml
-- uses: Jrgil20/animated-readme-kit@5371676fa353a1f98d3ee10d1a0caa7eaf6a7a74
+- uses: Jrgil20/animated-readme-kit@618a6ea46bac60eb760f5a469b3fa07b8b603291
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.

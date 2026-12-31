@@ -27,6 +27,7 @@ Decídelo antes de escribir, porque cambia lo que la portada debe decir:
 9. `links`: hasta 5 destinos que ya estén en el README, o anclas de sus títulos. Si hay web o demo, va primero: la portada también la abrirá.
 10. `places`: lee los títulos del README y di en qué sección va cada escena, con el título **tal como está escrito**. La escena se pone justo debajo de él, antes del texto. Elige la sección que esa escena explica: `flow` donde se cuenta cómo funciona o se usa, `metrics` en los resultados, `terminal` en la instalación o los comandos. No pongas una escena junto a un diagrama o una captura que diga lo mismo. Usa `"hero"` solo si ninguna sección encaja: arriba va la portada, no todo. Si omites una escena, irá a la sección de donde salen sus citas.
 11. En `tour` usa rutas de `images`, nunca logotipos ni insignias.
+12. `translations`: traduce lo que se lee al otro idioma (`en` si el README está en español, `es` si está en inglés). El navegador de quien mira elige. Traduce **todo** lo que escribas en `tagline`, `badge`, `flow`, `metrics`, `limits` y `code`, en el mismo orden, con las mismas cifras y sin añadir nada. Que suene natural, no literal, y de largo parecido para que quepa. No traduzcas el nombre del proyecto, los comandos ni el código. No lleva `evidence`: vale la del original.
 
 ## Formato
 
@@ -55,7 +56,16 @@ Decídelo antes de escribir, porque cambia lo que la portada debe decir:
     {"label": "Qué se mide", "before": {"label": "Antes", "value": 58.0}, "after": {"label": "Después", "value": 74.8}, "max": 100, "unit": "", "note": "Límite del dato", "evidence": {"file": "README.md", "quote": "…"}},
     {"label": "Qué cuenta la cifra", "value": 12, "evidence": {"file": "README.md", "quote": "…"}}
   ],
-  "limits": [{"title": "Límite en pocas palabras", "detail": "Hasta 80 caracteres", "evidence": {"file": "README.md", "quote": "…"}}]
+  "limits": [{"title": "Límite en pocas palabras", "detail": "Hasta 80 caracteres", "evidence": {"file": "README.md", "quote": "…"}}],
+  "translations": {
+    "en": {
+      "tagline": "What it does", "badge": "Status or result",
+      "flow": [{"title": "Step", "detail": "What happens"}],
+      "metrics": [{"label": "What is measured", "before": "Before", "after": "After", "note": "Caveat"}, {"label": "What the figure counts"}],
+      "limits": [{"title": "Limit", "detail": "Detail"}],
+      "code": {"title": "What changed", "note": "Caveat", "before": "Input", "after": "Result"}
+    }
+  }
 }
 ```
 
