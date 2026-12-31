@@ -76,6 +76,23 @@ def fit(text, size, limit, bold=False, floor=12):
     return size
 
 
+def headline(text, size, limit, floor=20):
+    """(tamaño, líneas) de un nombre. Si no cabe en una línea, se parte tras un espacio o un guion; nunca se recorta."""
+    if width(text, floor, True) <= limit:
+        return fit(text, size, limit, bold=True, floor=floor), [text]
+    for size in range(min(size, 30), floor - 1, -1):
+        rows = [""]
+        for part in re.findall(r"[^\s\-_.]+[\s\-_.]*|[\s\-_.]+", text):
+            # Un trozo sin guiones más ancho que la línea se parte por letras.
+            for piece in [part] if width(part.rstrip(), size, True) <= limit else part:
+                if width((rows[-1] + piece).rstrip(), size, True) > limit:
+                    rows.append("")
+                rows[-1] += piece
+        if len(rows) <= 2:
+            return size, [row.rstrip() for row in rows]
+    raise ValueError(f"El título no cabe en 2 líneas: «{text}»")
+
+
 def label(x, y, text, size=15, fill=INK, cls="", anchor="", weight="", mono=False):
     extra = "".join(
         f' {key}="{value}"'
@@ -209,7 +226,7 @@ def hero(brief, repo, narrow=False, art=None):
     room = w - 2 * pad if narrow else (390 if art else 520)
     wave = brief["motif"] == "senal" and not art
     has_languages = bool(sum(repo.languages.values()))
-    size = fit(brief["title"], 40 if narrow else 56, room - (90 if narrow and not art else 0), bold=True, floor=20)
+    size, title_rows = headline(brief["title"], 40 if narrow else 56, room - (90 if narrow and not art else 0))
     text_size = 16 if narrow else 19
     rows = wrap(brief["tagline"]["text"], text_size, room, 6 if narrow or art else 4)
     kicker = brief.get("badge", {}).get("text", "")
@@ -226,7 +243,9 @@ def hero(brief, repo, narrow=False, art=None):
         body.append(f'<rect class="caret" x="{pad + len(kicker) * kicker_size * 0.62 + 4:.1f}" y="{y - 11}" width="7" height="14" fill="{accent}"/>')
         y += 14
     y += size
-    body.append(label(pad, y, brief["title"], size, INK, "rise", weight="700"))
+    for i, row in enumerate(title_rows):
+        y += size * 1.12 if i else 0
+        body.append(label(pad, y, row, size, INK, "rise", weight="700"))
     y += 12
     for i, row in enumerate(rows):
         y += text_size * 1.45
@@ -531,7 +550,8 @@ def limits(brief, repo, narrow=False):
 def history(brief, repo, narrow=False):
     """Cada torre es un periodo con commits, a escala desde cero. Una bola las recorre en orden."""
     lang, accent = brief["lang"], PALETTE[brief["accent"]]
-    unit, step_years, bars = buckets(commit_days(repo.path))
+    days = commit_days(repo.path)
+    unit, step_years, bars = buckets(days)
 
     def when(i, year=False):
         return name(unit, step_years, bars[i][0], lang, year)
@@ -542,7 +562,9 @@ def history(brief, repo, narrow=False):
     w, pad = (NARROW, 24) if narrow else (WIDE, 40)
     total, peak = sum(n for _, n in bars), max(range(len(bars)), key=lambda i: bars[i][1])
     words = UNITS[lang]
-    span = f"{when(0, True)} – {when(-1, True)}"
+    # Los lunes que agrupan una semana no son las fechas del proyecto: el rango usa los días reales.
+    ends = (min(days), max(days)) if unit == "week" else (bars[0][0], bars[-1][0])
+    span = " – ".join(name("day" if unit == "week" else unit, step_years, end, lang, True) for end in ends)
     summary = f"{count_of(total)} · " + (f"{len(bars)} {words[unit][len(bars) != 1]} {words['with']}".strip() if step_years == 1 else f"{step_years} {words['year'][1]} por torre" if lang == "es" else f"{step_years} years per tower")
     title = brief["history"].get("title") or WORDS[lang]["history"]
     body, y = [], 16.0
@@ -594,7 +616,7 @@ def history(brief, repo, narrow=False):
             bounce.append(f"{middle:.2f}%{{transform:translateY({min(top, tops[i + 1][1]) - end_y - 18:.1f}px);animation-timing-function:cubic-bezier(.5,0,.8,.3)}}")
     first_x, first_y = tops[0]
     style.append(f"@keyframes across{{0%{{transform:translateX({first_x - end_x:.1f}px)}}{''.join(across)}100%{{transform:none}}}}.across{{animation:across {seconds:.2f}s linear infinite}}")
-    style.append(f"@keyframes bounce{{0%{{transform:translateY({first_y - end_y - 60:.1f}px);animation-timing-function:ease-in}}{''.join(bounce)}100%{{transform:none}}}}.bounce{{animation:bounce {seconds:.2f}s infinite}}")
+    style.append(f"@keyframes bounce{{0%{{transform:translateY({first_y - end_y - 18:.1f}px);animation-timing-function:ease-in}}{''.join(bounce)}100%{{transform:none}}}}.bounce{{animation:bounce {seconds:.2f}s infinite}}")
     style.append(f"@keyframes seen{{0%{{opacity:0}}3%,97%{{opacity:1}}100%{{opacity:0}}}}.seen{{animation:seen {seconds:.2f}s linear infinite}}")
     radius = 5 if narrow else 7
     body.append(f'<g class="seen"><g class="across"><g class="bounce"><circle cx="{end_x:.1f}" cy="{end_y - radius:.1f}" r="{radius}" fill="{INK}"/></g></g></g>')

@@ -20,7 +20,7 @@ def _git(path, *args):
     done = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, timeout=300)
     if done.returncode:
         raise RuntimeError(f"No se pudo leer la historia: {done.stderr.strip()[:200]}")
-    return done.stdout.strip()
+    return done.stdout.rstrip("\n")
 
 
 def commit_days(path):
@@ -48,7 +48,7 @@ def buckets(days):
     for unit, key in keys:
         count = Counter(key(day) for day in days)
         if len(count) <= MOST:
-            return unit, step, sorted(count.items())
+            return unit, step if unit == "year" else 1, sorted(count.items())
 
 
 def name(unit, step, start, lang, year=False):
@@ -58,4 +58,6 @@ def name(unit, step, start, lang, year=False):
     if unit == "month":
         return f"{month} {start.year}"
     text = f"{start.day} {month}" if lang == "es" else f"{month} {start.day}"
+    if unit == "week" and year:
+        text = f"semana del {text}" if lang == "es" else f"week of {text}"
     return f"{text} {start.year}" if year else text

@@ -1,4 +1,4 @@
-"""python -m readme_kit dueño/repositorio"""
+"""python -m readme_kit usuario/repositorio"""
 
 import argparse
 import json
@@ -32,7 +32,7 @@ def build(repo, brief, art, out, gallery=False, source=None):
         check_art(art)
     files = render(brief, repo, art)
     check_files(files)
-    write(out, repo.readme_name, repo.readme, files, brief.get("links", []), source)
+    write(out, repo.readme_name, repo.raw, files, brief.get("links", []), source)
     return files
 
 
@@ -53,10 +53,10 @@ def usable(brief, repo):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="readme_kit", description="README animado a partir de un repositorio de GitHub")
-    parser.add_argument("repo", nargs="?", help="dueño/repositorio o su URL")
+    parser.add_argument("repo", nargs="?", help="usuario/repositorio o su URL")
     parser.add_argument("--out", help="carpeta de salida (por defecto, out/<repositorio>)")
     parser.add_argument("--into", help="clon local donde escribir el README y las imágenes")
-    parser.add_argument("--briefs", default=ROOT / "briefs", type=Path, help="carpeta de guiones e ilustraciones")
+    parser.add_argument("--briefs", type=Path, help="carpeta de guiones e ilustraciones (por defecto, briefs/ del kit)")
     parser.add_argument("--redo", action="store_true", help="pide a la IA un guion y una ilustración nuevos")
     parser.add_argument("--no-ai", action="store_true", help="borrador sin IA: guion deducido y fondo de plantilla")
     parser.add_argument("--scenes", help=f"escenas y orden, separadas por comas, o `all`: {', '.join(SCENES)}")
@@ -65,12 +65,15 @@ def main(argv=None):
     parser.add_argument("--preview", action="store_true", help="captura las escenas con Chrome o Chromium")
     args = parser.parse_args(argv)
     if bool(args.repo) + bool(args.refresh) + args.workflow != 1:
-        parser.error("indica dueño/repositorio, --refresh CARPETA o --workflow")
-    if not args.repo and (args.out or args.into or args.redo or args.no_ai or args.scenes or (args.workflow and args.preview)):
+        parser.error("indica usuario/repositorio, --refresh CARPETA o --workflow")
+    if not args.repo and (args.out or args.into or args.redo or args.no_ai or args.scenes or args.briefs or (args.workflow and args.preview)):
         parser.error("--refresh solo admite --preview, y --workflow va solo")
     if args.into and args.out:
         parser.error("elige --into o --out")
-    if args.into and args.scenes and args.scenes.strip() == "all":
+    args.scenes = [name.strip() for name in (args.scenes or "").split(",") if name.strip()]
+    if "all" in args.scenes and len(args.scenes) > 1:
+        parser.error("`all` va solo")
+    if args.into and args.scenes == ["all"]:
         parser.error(f"`all` es para el muestrario; un README lleva hasta {MOST_SCENES} escenas")
     try:
         if args.workflow:
@@ -87,9 +90,9 @@ def run(args):
     print("1/5 Leyendo el repositorio")
     # Con --into se comprueba lo mismo que se va a publicar: la carpeta local, no la copia de GitHub.
     repo = from_checkout(args.into, parse_slug(args.repo)) if args.into else collect(args.repo, ROOT / ".cache")
-    key = repo.slug.replace("/", "__")
-    script, drawing = args.briefs / f"{key}.json", args.briefs / f"{key}.svg"
-    args.briefs.mkdir(parents=True, exist_ok=True)
+    key, folder = parse_slug(args.repo).replace("/", "__"), args.briefs or ROOT / "briefs"
+    script, drawing = folder / f"{key}.json", folder / f"{key}.svg"
+    folder.mkdir(parents=True, exist_ok=True)
 
     print("2/5 Guion")
     if args.no_ai:
@@ -100,7 +103,10 @@ def run(args):
         else:
             need_ai()
             brief = generate.write_brief(repo, lambda candidate: render(candidate, repo, BLANK))
-            script.write_text(dump(brief), encoding="utf-8")
+            # Si ya hay un dibujo, el guion nuevo espera al suyo: un fallo no debe dejar una pareja descolocada.
+            if not drawing.exists():
+                script.write_text(dump(brief), encoding="utf-8")
+        original = dump(brief)
         print("3/5 Ilustración")
         if drawing.exists() and not args.redo:
             art = drawing.read_text(encoding="utf-8")
@@ -108,11 +114,13 @@ def run(args):
             need_ai()
             art = generate.draw_art(brief, repo)
             drawing.write_text(art + "\n", encoding="utf-8")
+        if not script.exists() or args.redo:
+            script.write_text(original, encoding="utf-8")
 
     print("4/5 Escenas y controles")
     gallery = False
     if args.scenes:
-        asked = [name.strip() for name in args.scenes.split(",") if name.strip()]
+        asked = args.scenes
         gallery = asked == ["all"]
         if gallery:
             try:

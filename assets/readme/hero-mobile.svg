@@ -10,35 +10,35 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <rect x=".5" y=".5" width="419" height="526.4" rx="10" fill="#08090c" stroke="#232833"/>
 <text class="key" style="animation-delay:0ms" x="26.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">E</text>
 <text class="key" style="animation-delay:45ms" x="34.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">s</text>
-<text class="key" style="animation-delay:90ms" x="42.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">t</text>
+<text class="key" style="animation-delay:90ms" x="42.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">c</text>
 <text class="key" style="animation-delay:135ms" x="50.2" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">e</text>
-<text class="key" style="animation-delay:225ms" x="66.3" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">R</text>
-<text class="key" style="animation-delay:270ms" x="74.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">E</text>
-<text class="key" style="animation-delay:315ms" x="82.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">A</text>
-<text class="key" style="animation-delay:360ms" x="90.5" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">D</text>
-<text class="key" style="animation-delay:405ms" x="98.5" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">M</text>
-<text class="key" style="animation-delay:450ms" x="106.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">E</text>
-<text class="key" style="animation-delay:540ms" x="122.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">l</text>
-<text class="key" style="animation-delay:585ms" x="130.8" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
-<text class="key" style="animation-delay:675ms" x="146.9" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">i</text>
-<text class="key" style="animation-delay:720ms" x="155.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">l</text>
-<text class="key" style="animation-delay:765ms" x="163.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">u</text>
-<text class="key" style="animation-delay:810ms" x="171.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">s</text>
-<text class="key" style="animation-delay:855ms" x="179.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">t</text>
-<text class="key" style="animation-delay:900ms" x="187.2" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">r</text>
-<text class="key" style="animation-delay:945ms" x="195.3" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">ó</text>
-<text class="key" style="animation-delay:1035ms" x="211.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">e</text>
-<text class="key" style="animation-delay:1080ms" x="219.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">l</text>
-<text class="key" style="animation-delay:1170ms" x="235.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">p</text>
-<text class="key" style="animation-delay:1215ms" x="243.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">r</text>
-<text class="key" style="animation-delay:1260ms" x="251.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
-<text class="key" style="animation-delay:1305ms" x="259.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">p</text>
-<text class="key" style="animation-delay:1350ms" x="267.8" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">i</text>
-<text class="key" style="animation-delay:1395ms" x="275.9" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
-<text class="key" style="animation-delay:1485ms" x="292.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">k</text>
-<text class="key" style="animation-delay:1530ms" x="300.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">i</text>
-<text class="key" style="animation-delay:1575ms" x="308.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">t</text>
-<rect class="caret" x="320.2" y="47" width="7" height="14" fill="#22d3ee"/>
+<text class="key" style="animation-delay:180ms" x="58.2" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">n</text>
+<text class="key" style="animation-delay:225ms" x="66.3" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">a</text>
+<text class="key" style="animation-delay:270ms" x="74.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">s</text>
+<text class="key" style="animation-delay:360ms" x="90.5" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">g</text>
+<text class="key" style="animation-delay:405ms" x="98.5" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">e</text>
+<text class="key" style="animation-delay:450ms" x="106.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">n</text>
+<text class="key" style="animation-delay:495ms" x="114.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">e</text>
+<text class="key" style="animation-delay:540ms" x="122.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">r</text>
+<text class="key" style="animation-delay:585ms" x="130.8" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">a</text>
+<text class="key" style="animation-delay:630ms" x="138.8" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">d</text>
+<text class="key" style="animation-delay:675ms" x="146.9" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">a</text>
+<text class="key" style="animation-delay:720ms" x="155.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">s</text>
+<text class="key" style="animation-delay:810ms" x="171.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">c</text>
+<text class="key" style="animation-delay:855ms" x="179.1" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
+<text class="key" style="animation-delay:900ms" x="187.2" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">n</text>
+<text class="key" style="animation-delay:990ms" x="203.3" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">e</text>
+<text class="key" style="animation-delay:1035ms" x="211.4" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">l</text>
+<text class="key" style="animation-delay:1125ms" x="227.5" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">p</text>
+<text class="key" style="animation-delay:1170ms" x="235.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">r</text>
+<text class="key" style="animation-delay:1215ms" x="243.6" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
+<text class="key" style="animation-delay:1260ms" x="251.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">p</text>
+<text class="key" style="animation-delay:1305ms" x="259.7" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">i</text>
+<text class="key" style="animation-delay:1350ms" x="267.8" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
+<text class="key" style="animation-delay:1440ms" x="283.9" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">k</text>
+<text class="key" style="animation-delay:1485ms" x="292.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">i</text>
+<text class="key" style="animation-delay:1530ms" x="300.0" y="58" font-size="13.0" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">t</text>
+<rect class="caret" x="312.1" y="47" width="7" height="14" fill="#22d3ee"/>
 <text x="26" y="102" font-size="30" fill="#f2f5f9" class="rise" font-weight="700">Animated README Kit</text>
 <g class="rise" style="animation-delay:300ms"><text x="26" y="137.2" font-size="16" fill="#98a2b3">Le pasas un repositorio de GitHub y devuelve</text></g>
 <g class="rise" style="animation-delay:460ms"><text x="26" y="160.4" font-size="16" fill="#98a2b3">su README con escenas en SVG animado.</text></g>

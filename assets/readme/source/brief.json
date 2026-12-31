@@ -12,10 +12,10 @@
     }
   },
   "badge": {
-    "text": "Este README lo ilustró el propio kit",
+    "text": "Escenas generadas con el propio kit",
     "evidence": {
       "file": "README.md",
-      "quote": "Las escenas de esta página las puso el propio kit"
+      "quote": "Las escenas de esta página se generaron con el propio kit"
     }
   },
   "scenes": [
@@ -29,7 +29,7 @@
       "detail": "Reúne README, lenguajes e imágenes",
       "evidence": {
         "file": "README.md",
-        "quote": "Clona el repositorio y reúne README, lenguajes e imágenes."
+        "quote": "reúne README, lenguajes y rutas de imágenes."
       }
     },
     {
@@ -37,7 +37,7 @@
       "detail": "La IA elige escenas y cita sus fuentes",
       "evidence": {
         "file": "README.md",
-        "quote": "Cada afirmación lleva su archivo y su cita"
+        "quote": "| IA | Elige escenas y textos. Cada afirmación lleva su archivo y su cita"
       }
     },
     {
@@ -45,15 +45,15 @@
       "detail": "La IA dibuja una propia del proyecto",
       "evidence": {
         "file": "README.md",
-        "quote": "Dibuja una escena animada propia del proyecto"
+        "quote": "| IA | Dibuja una escena animada propia del proyecto"
       }
     },
     {
       "title": "Controles",
-      "detail": "Fuera citas falsas y SVG inseguro",
+      "detail": "El código revisa citas, cifras y SVG",
       "evidence": {
         "file": "README.md",
-        "quote": "Rechaza citas que no existen, cifras sin fuente y SVG inseguro."
+        "quote": "| Código | Comprueba citas, cifras y SVG"
       }
     },
     {
@@ -74,17 +74,24 @@
       }
     },
     {
-      "text": "python -m readme_kit dueño/repo --preview",
+      "text": "export AI_COMMAND=\"mi-programa-de-ia\"",
       "evidence": {
         "file": "README.md",
-        "quote": "python -m readme_kit dueño/repo --preview"
+        "quote": "export AI_COMMAND=\"mi-programa-de-ia\""
       }
     },
     {
-      "text": "python -m readme_kit dueño/repo --into ../mi-clon",
+      "text": "python -m readme_kit usuario/repo --preview",
       "evidence": {
         "file": "README.md",
-        "quote": "python -m readme_kit dueño/repo --into ../mi-clon"
+        "quote": "python -m readme_kit usuario/repo --preview"
+      }
+    },
+    {
+      "text": "python -m readme_kit usuario/repo --into ../mi-clon",
+      "evidence": {
+        "file": "README.md",
+        "quote": "python -m readme_kit usuario/repo --into ../mi-clon"
       }
     }
   ],

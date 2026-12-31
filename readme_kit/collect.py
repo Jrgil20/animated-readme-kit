@@ -25,6 +25,7 @@ class Repo:
     languages: dict = field(default_factory=dict)
     readme: str = ""
     readme_name: str = "README.md"
+    raw: str = ""  # el README con sus finales de línea originales; `readme` los lleva normalizados
 
     @property
     def name(self):
@@ -48,14 +49,34 @@ def safe_file(root, relative):
     return target if target.is_file() else None
 
 
+def markdown_lines(text):
+    """(línea, es_código), con vallas y código sangrado como los lee GitHub."""
+    fence, paragraph, listed = None, False, False
+    for line in text.splitlines(keepends=True):
+        bare = line.strip()
+        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not mark[2].strip():
+                fence = None
+            yield line, True
+        elif mark and (indent < 4 or listed) and not (mark[1][0] == "`" and "`" in mark[2]):
+            fence, paragraph = mark[1], False
+            yield line, True
+        elif bare and indent >= 4 and not paragraph and not listed:
+            yield line, True
+        else:
+            if bare:
+                listed = bool(re.match(r"\s*(?:[-*+]|\d+[.)])\s", line)) or (listed and (indent >= 2 or paragraph))
+            paragraph = bool(bare) and not bare.startswith("#")
+            yield line, False
+
+
 def split_block(readme):
     """(antes, después) del bloque del kit, o None si no hay. Las marcas dentro de un ejemplo de código no cuentan."""
-    found, fence, at = [], None, 0
-    for line in readme.splitlines(keepends=True):
-        opening = re.match(r" {0,3}(`{3,}|~{3,})", line)
-        if opening and (fence is None or opening[1].startswith(fence)):
-            fence = None if fence else opening[1]
-        elif fence is None and line.strip() in (START, END):
+    found, at = [], 0
+    for line, code in markdown_lines(readme):
+        if not code and line.strip() in (START, END):
             found.append((line.strip(), at, at + len(line.rstrip("\r\n"))))
         at += len(line)
     if not found:
@@ -124,6 +145,10 @@ def inspect(slug, path, meta=None, languages=None):
     readme_file = safe_file(path, name) if name else None
     if name and readme_file is None:
         raise ValueError(f"{name} es un enlace que sale del repositorio")
+    try:
+        raw = readme_file.read_bytes().decode("utf-8") if readme_file else ""
+    except UnicodeDecodeError:
+        raise ValueError(f"{name} no está en UTF-8; conviértelo para no perder caracteres") from None
     meta = meta or {}
     return Repo(
         slug=slug,
@@ -132,8 +157,9 @@ def inspect(slug, path, meta=None, languages=None):
         description=meta.get("description") or "",
         homepage=meta.get("homepage") or "",
         languages=languages or {},
-        readme=readme_file.read_text(encoding="utf-8", errors="replace") if readme_file else "",
+        readme=raw.replace("\r\n", "\n"),
         readme_name=name or "README.md",
+        raw=raw,
     )
 
 
@@ -150,7 +176,7 @@ def from_checkout(path, expected=None):
         slug = parse_slug(remote) if remote else expected
     if expected and slug.casefold() != expected.casefold():
         raise ValueError(f"{path} es un clon de {slug}, no de {expected}")
-    return inspect(expected or slug, path, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))
+    return inspect(slug, path, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))
 
 
 def collect(value, cache):

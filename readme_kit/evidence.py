@@ -3,8 +3,9 @@
 import json
 import re
 from decimal import Decimal
+from html import unescape
 
-from .brief import IMAGE, plain
+from .brief import HTML_IMAGE, IMAGE, plain
 from .collect import FOLDER, safe_file, without_block
 
 # «2D» y «3D» no son cifras. El signo cuenta solo si no separa un rango, una fecha o una palabra.
@@ -40,14 +41,35 @@ def values_in(text):
 
 
 def _read_with_alt(text):
-    return plain(IMAGE.sub(r" \1 ", text))
+    def alt(tag):
+        found = re.search(r"""\balt=(["'])(.*?)\1""", tag[0], re.I | re.S)
+        return f" {unescape(found[2])} " if found else ""
+
+    return plain(HTML_IMAGE.sub(alt, IMAGE.sub(r" \1 ", text)))
 
 
-def matched(source, quote):
-    """El texto legible de la cita si aparece en la fuente; si no, None. Lo que el Markdown oculta no cuenta."""
-    for view in (plain, _read_with_alt):
+def contains(source, piece, opening=False):
+    """`piece` aparece entero: no corta una palabra ni una cifra. «Total 12» no está en «Total 123» ni en «Total 12,5»."""
+    source, piece = source.casefold(), piece.casefold()
+    if not piece:
+        return False
+    numbers = [found.span() for found in NUMBER.finditer(source)]
+    for found in re.finditer(f"(?={re.escape(piece)})", source):
+        start, end = found.start(), found.start() + len(piece)
+        if opening and start:
+            break
+        # Un corte cae dentro de una palabra si tiene letras o cifras a los dos lados.
+        cuts = [at for at in (start, end) if 0 < at < len(source) and re.fullmatch(r"\w\w", source[at - 1 : at + 1])]
+        if not cuts and not any(a < at < b for at in (start, end) for a, b in numbers):
+            return True
+    return False
+
+
+def matched(source, quote, alt=False):
+    """El texto legible de la cita si aparece en la fuente; si no, None. `alt` admite además el texto alternativo."""
+    for view in (plain, _read_with_alt) if alt else (plain,):
         seen = view(quote)
-        if len(seen) >= 4 and seen.casefold() in view(source).casefold():
+        if len(seen) >= 4 and contains(view(source), seen):
             return seen
     return None
 

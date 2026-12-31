@@ -7,6 +7,8 @@ el verificador exige lo mismo a los dos.
 import re
 import zlib
 
+from .collect import markdown_lines
+
 ACCENTS = ["blue", "cyan", "violet", "amber", "green"]
 MOTIFS = ["orbita", "senal", "blueprint"]
 SCENES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
@@ -29,7 +31,7 @@ def plain(text):
 
 
 def without_code(markdown):
-    return re.sub(r"^(```|~~~).*?^\1\s*$", "", markdown, flags=re.S | re.M)
+    return "".join(line for line, code in markdown_lines(markdown) if not code)
 
 
 def available(brief):
@@ -40,6 +42,10 @@ def shown_images(markdown):
     """Rutas locales de las imágenes que el README enseña de verdad, no las que solo menciona."""
     text = without_code(markdown)
     found = [src for _, src in IMAGE.findall(text)] + re.findall(r"""<img\b[^>]*?\bsrc=["']([^"']+)["']""", text, re.I)
+    # ![texto][ref] y ![ref], con su definición en otra línea.
+    targets = {name.casefold(): src for name, src in re.findall(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M)}
+    for alt, name in re.findall(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()", text):
+        found += filter(None, [targets.get((name or alt).casefold())])
     return {re.sub(r"^\./|^/", "", src.split("?")[0]) for src in found}
 
 

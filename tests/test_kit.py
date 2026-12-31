@@ -17,13 +17,13 @@ from unittest import mock
 from PIL import Image
 
 from readme_kit import generate
-from readme_kit.__main__ import refresh, usable
+from readme_kit.__main__ import main, refresh, usable
 from readme_kit.assemble import END, START, insert, write
-from readme_kit.brief import SCENES, available, draft
+from readme_kit.brief import SCENES, available, draft, shown_images
 from readme_kit.collect import inspect, parse_slug, safe_file
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
-from readme_kit.scenes import pick, render
+from readme_kit.scenes import aria, pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -173,6 +173,32 @@ class FiguresTest(Case):
         for quote in ("![999 pedidos](panel.png)", "[Ordena facturas](https://demo.test/999)", "<!-- 999 -->"):
             with self.subTest(quote), self.assertRaises(Rejected):
                 self.claim("999 pedidos", quote)
+
+    def test_quotes_cannot_cut_a_figure_or_a_word(self):
+        self.repo.description = "Total 123 casos"
+        text = README + "\nTotal 123 casos. Pagas 12,5 al mes. Desordena todo.\n\n![Panel con 8 casos](a.png)\n"
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        self.claim("Total 123", "Total 123")
+        for quote in ("Total 12", "Pagas 12", "ordena todo", "Panel con 8 casos"):
+            with self.subTest(quote), self.assertRaises(Rejected):
+                self.claim(quote, quote)
+        self.brief["tagline"] = {"text": "Total 12", "evidence": {"source": "github"}}
+        self.rejects("solo sirve en `tagline`", check_brief, self.brief, self.repo)
+        self.brief["tagline"] = {"text": "Total 123 casos", "evidence": cite("Total 123 casos")}
+        self.brief["title"] = "Total 12"
+        self.rejects("lleva una cifra", check_brief, self.brief, self.repo)
+
+    def test_alt_text_only_backs_its_caption(self):
+        text = '# demo\n\n<img src="shot.png" alt="Panel con 8 casos">\n\nOrdena facturas en 3 pasos. Bajó de 10.900 a 1.800 tokens.\n'
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        brief = {**self.brief, "metrics": [], "tour": [{"image": "shot.png", "caption": "Panel con 8 casos"}]}
+        check_brief(brief, self.repo)
+
+    def test_each_side_needs_its_value(self):
+        self.brief["metrics"][0]["before"]["value"] = None
+        self.rejects("falta `value`", check_brief, self.brief, self.repo)
 
     def test_the_kit_block_is_not_a_source(self):
         text = README + f"\n{START}\n[Gratis para siempre](#demo)\n{END}\n"
@@ -340,6 +366,33 @@ class WriteTest(Case):
         self.write(files=few)
         self.assertFalse(old.exists())
 
+    def test_a_failure_halfway_restores_everything(self):
+        self.write()
+        before = {p: p.read_bytes() for p in self.path.rglob("*") if p.is_file() and ".git" not in p.parts}
+        real, calls = os.replace, []
+
+        def fail_third(a, b):
+            calls.append(b)
+            if len(calls) == 3:
+                raise OSError("disco lleno")
+            real(a, b)
+
+        self.brief["title"] = "Otro"
+        with mock.patch("readme_kit.assemble.os.replace", fail_third), self.assertRaises(OSError):
+            self.write(files=render(self.brief, self.repo, ART))
+        self.assertEqual({p: p.read_bytes() for p in self.path.rglob("*") if p.is_file() and ".git" not in p.parts}, before)
+
+    def test_indented_example_and_line_endings_survive(self):
+        example = f"    {START}\n    ejemplo\n    {END}\n"
+        self.assertIn(example, insert(f"# demo\n\n{example}", self.files))
+        final = insert("# demo\r\n\r\nUno.\r\nDos.\r\n", self.files)
+        self.assertTrue(final.endswith("Uno.\r\nDos.\r\n"))
+        self.assertEqual(final.count("\n"), final.count("\r\n"))
+        self.assertEqual(insert(final, self.files), final)
+        (self.path / "README.md").write_bytes(b"# demo\n\nA\xf1o\n")
+        with self.assertRaisesRegex(ValueError, "UTF-8"):
+            inspect("acme/demo", self.path)
+
     def test_never_writes_through_symlinks(self):
         outside = self.path.parent / "fuera"
         outside.mkdir()
@@ -414,6 +467,23 @@ class SceneTest(Case):
                 self.assertEqual((got, sum(n for _, n in bars)), (unit, total))
                 self.assertLessEqual(len(bars), 24)
 
+    def test_sparse_history_and_real_week_dates(self):
+        def spoken(days):
+            with mock.patch("readme_kit.scenes.commit_days", return_value=days):
+                return aria(render({**self.brief, "history": {}, "scenes": ["hero", "history"]}, self.repo)["history.svg"])
+
+        self.assertIn("3 días con actividad", spoken([date(2000, 1, 1), date(2025, 1, 1), date(2026, 1, 1)]))
+        self.assertIn("1 ene 2025 – 25 ene 2025", spoken([date(2025, 1, day) for day in range(1, 26)]))
+
+    def test_long_names_wrap_without_losing_letters(self):
+        for title in ("awesome-github-profile-readme", "github-readme-streak-stats", "x" * 40):
+            self.brief["title"] = title
+            for name in ("hero.svg", "hero-mobile.svg"):
+                root = ET.fromstring(render(self.brief, self.repo, ART)[name])
+                drawn = "".join("".join(node.itertext()) for node in root.iter("{http://www.w3.org/2000/svg}text"))
+                with self.subTest(title + name):
+                    self.assertIn(title, drawn)
+
     def test_draft_drops_what_fails_and_keeps_going(self):
         self.repo.readme = "# demo\n\n![Una captura](falta.png)\n\n```bash\nls\npwd\n```\n"
         (self.path / "README.md").write_text(self.repo.readme, encoding="utf-8")
@@ -424,7 +494,30 @@ class SceneTest(Case):
         self.assertIn("terminal", brief)
 
 
+class CommandTest(Case):
+    def test_redo_keeps_the_old_pair_if_the_drawing_fails(self):
+        folder = self.path.parent / "guiones"
+        folder.mkdir()
+        (folder / "acme__demo.json").write_text("{}", encoding="utf-8")
+        (folder / "acme__demo.svg").write_text(ART, encoding="utf-8")
+        with mock.patch.multiple("readme_kit.__main__", collect=lambda *_: self.repo), mock.patch.multiple(
+            generate, available=lambda: True, write_brief=lambda *_: self.brief, draw_art=mock.Mock(side_effect=RuntimeError("sin arte"))
+        ), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            main(["acme/demo", "--redo", "--briefs", str(folder)])
+        self.assertEqual((folder / "acme__demo.json").read_text(encoding="utf-8"), "{}")
+
+    def test_options_that_would_be_ignored_are_errors(self):
+        for args in (["--refresh", ".", "--briefs", "x"], ["a/b", "--into", ".", "--scenes", "all,"], ["a/b", "--scenes", "all,hero"]):
+            with self.subTest(args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+                main(args)
+            self.assertEqual(caught.exception.code, 2)
+
+
 class LinksTest(unittest.TestCase):
+    def test_code_and_reference_images(self):
+        self.assertEqual(urls("Texto\n\n    https://sangrado.test\n\n~~~~\nhttps://valla.test\n~~~\n~~~~\n"), set())
+        self.assertEqual(shown_images("![Panel][s] y ![otra]\n\n[s]: ./app.png\n[otra]: b.png\n"), {"app.png", "b.png"})
+
     def test_reads_destinations_like_github(self):
         text = "[A](https://e.test/T_(A)) y `https://codigo.test` y https://suelto.test/x).\n<a href=\"https://h.test/?a=1&amp;b=2\">h</a>\n```\nhttps://cerca.test\n```\n"
         self.assertEqual(urls(text), {"https://e.test/T_(A)", "https://suelto.test/x", "https://h.test/?a=1&b=2"})

@@ -15,7 +15,7 @@
 
 <picture>
   <source media="(max-width: 600px)" srcset="./assets/readme/terminal-mobile.svg" />
-  <img src="./assets/readme/terminal.svg" width="100%" alt="Terminal: pip install -r requirements.txt ; python -m readme_kit dueño/repo --preview ; python -m readme_kit dueño/repo --into ../mi-clon" />
+  <img src="./assets/readme/terminal.svg" width="100%" alt="Terminal: pip install -r requirements.txt ; export AI_COMMAND=&quot;mi-programa-de-ia&quot; ; python -m readme_kit usuario/repo --preview ; python -m readme_kit usuario/repo --into ../mi-clon" />
 </picture>
 <!-- animated-readme:end -->
 
@@ -23,7 +23,7 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
-Las escenas de esta página las puso el propio kit con `--into .`: su [guion](briefs/NodoSapien__animated-readme-kit.json) pasa los mismos controles que cualquier otro, y la CI falla si dejan de coincidir con este texto.
+Las escenas de esta página se generaron con el propio kit, con `--into .`. Su [guion](briefs/NodoSapien__animated-readme-kit.json) pasa los mismos controles que cualquier otro. La CI falla si una de sus citas desaparece de este texto o si los archivos no salen iguales del código actual.
 
 ## Ejemplos
 
@@ -54,27 +54,27 @@ El README lleva **la portada y hasta tres escenas**. Más que eso satura.
 | `limits` | Usarlo sin conocer sus límites es un riesgo | [edge-clean-copilot](examples/edge-clean-copilot/limits.svg) |
 | `history` | Solo si la pides con `--scenes`: para un informe o una retrospectiva. No explica el proyecto | [mus3o](examples/mus3o/history.svg) |
 
-El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o con dos demostraciones. Para elegir tú: `--scenes flow,metrics,tour`. Para ver todas sin tocar un README: `--scenes all`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
+El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o con dos demostraciones. Para elegir tú: `--scenes flow,metrics,tour`. Para ver todas en `out/`, sin modificar tu clon: `--scenes all`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
 
 ## Cómo funciona
 
 | Paso | Quién | Qué hace |
 |---|---|---|
-| 1. Leer | Código | Clona el repositorio y reúne README, lenguajes e imágenes. No ejecuta nada de él |
+| 1. Leer | Código | Clona el repositorio, o lee tu copia si usas `--into`, y reúne README, lenguajes y rutas de imágenes. No ejecuta nada de él |
 | 2. Guion | IA | Elige escenas y textos. Cada afirmación lleva su archivo y su cita |
 | 3. Ilustración | IA | Dibuja una escena animada propia del proyecto |
-| 4. Controles | Código | Rechaza citas que no existen, cifras sin fuente y SVG inseguro. Con la IA conectada, le devuelve los errores para que corrija, hasta 4 intentos |
+| 4. Controles | Código | Comprueba citas, cifras y SVG: rechaza citas que no existen, cifras sin fuente y SVG inseguro. Con la IA conectada, le devuelve los errores para que corrija, hasta 4 intentos |
 | 5. README | Código | Inserta las escenas entre dos marcas y deja intacto el resto |
 
 ## Uso
 
 ### Con un agente
 
-Abre este repositorio con tu agente y pídele: «Sigue `SKILL.md` con `dueño/repo`». El agente es la IA; no hace falta clave.
+Abre este repositorio con tu agente y pídele: «Sigue `SKILL.md` con `usuario/repo`». El agente es la IA; no hace falta clave.
 
 ### Por comando
 
-Requiere Python 3.12+, `git` y Pillow.
+Requiere Python 3.12+, `git` y Pillow. `--preview` necesita además Chrome o Chromium.
 
 ```bash
 pip install -r requirements.txt
@@ -85,9 +85,9 @@ export AI_COMMAND="mi-programa-de-ia"
 # Opción B: una API compatible con OpenAI
 export AI_BASE_URL="https://servidor/v1" AI_MODEL="modelo" AI_API_KEY="…"
 
-python -m readme_kit dueño/repo                       # deja el resultado en out/
-python -m readme_kit dueño/repo --preview             # además, capturas para revisar
-python -m readme_kit dueño/repo --into ../mi-clon     # escribe en tu clon, sin commit
+python -m readme_kit usuario/repo                       # deja el resultado en out/
+python -m readme_kit usuario/repo --preview             # además, capturas para revisar
+python -m readme_kit usuario/repo --into ../mi-clon     # escribe en tu clon, sin commit
 ```
 
 | Opción | Efecto |
@@ -110,7 +110,7 @@ El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a corr
 python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.yml
 ```
 
-En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra un archivo ajeno o editado a mano, se detiene sin tocar nada.
+En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.
 
 También sirve de alarma: si tu README deja de decir algo que una escena afirma, la acción falla y te dice qué frase cambió.
 

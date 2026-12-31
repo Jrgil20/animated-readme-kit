@@ -27,7 +27,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python -m readme_kit --refresh .
-          git diff --exit-code -- README.md assets/readme
+          cmp briefs/NodoSapien__animated-readme-kit.json assets/readme/source/brief.json
+          cmp briefs/NodoSapien__animated-readme-kit.svg assets/readme/source/art.svg
+          # `git status` ve también los archivos que falten por añadir; `git diff`, no.
+          changed="$(git status --porcelain --untracked-files=all -- README.md assets/readme)"
+          if [ -n "$changed" ]; then echo "$changed"; exit 1; fi
 
   # La acción de actualización, sobre un proyecto de ejemplo con historia propia.
   action:

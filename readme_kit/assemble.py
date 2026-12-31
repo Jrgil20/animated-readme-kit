@@ -35,11 +35,14 @@ def block(files, links=()):
 def insert(readme, files, links=()):
     """Reemplaza el bloque anterior; si no hay, lo pone bajo el primer título."""
     new, parts = block(files, links), split_block(readme)
+    eol = "\r\n" if "\r\n" in readme else "\n"
+    new = new.replace("\n", eol)
     if parts:
         return parts[0] + new + parts[1]
-    title = re.search(r"\A\s*(?:<!--.*?-->\s*)*# [^\n]*(?:\n|\Z)", readme, re.S)
-    head, rest = (readme[: title.end()].rstrip("\n") + "\n\n", readme[title.end() :]) if title else ("", readme)
-    return f"{head}{new}\n\n{rest.lstrip(chr(10))}"
+    title = re.search(r"\A\ufeff?\s*(?:<!--.*?-->\s*)*# [^\n]*(?:\n|\Z)", readme, re.S)
+    head, rest = (readme[: title.end()].rstrip("\r\n") + eol * 2, readme[title.end() :]) if title else ("", readme)
+    rest = rest.lstrip("\r\n")
+    return f"{head}{new}{eol}{eol + rest if rest else ''}"
 
 
 def digest(data):
@@ -57,7 +60,7 @@ def inside(root, relative):
 
 
 def write(target, readme_name, readme, files, links=(), source=None):
-    """Escribe todo o nada. Solo reemplaza o borra lo que el kit generó y nadie ha tocado después."""
+    """Si algo falla a mitad, deja todo como estaba. Solo reemplaza o borra lo que el kit generó y nadie ha tocado después."""
     target = Path(target).resolve()
     final = insert(readme, files, links)
     wanted = {name: svg.encode() for name, svg in files.items()}
@@ -78,21 +81,28 @@ def write(target, readme_name, readme, files, links=(), source=None):
             elif name not in wanted:
                 stale.append(path)
     if foreign:
-        raise ValueError(f"estos archivos no los generó el kit o los cambió alguien: {', '.join(foreign)}. Muévelos o bórralos y repite")
+        raise ValueError(f"estos archivos no los generó el kit o los cambió alguien: {', '.join(foreign)}. Si los hizo una versión anterior del kit, bórralos y repite; si son tuyos, muévelos")
     wanted[MANIFEST] = (json.dumps({name: digest(data) for name, data in sorted(wanted.items())}, indent=2) + "\n").encode()
     outputs = {inside(target, f"{FOLDER}/{name}"): data for name, data in wanted.items()}
     outputs[inside(target, readme_name)] = final.encode()
-    pending = []
+    pending, before = [], {path: path.read_bytes() if path.exists() else None for path in [*outputs, *stale]}
     try:
         for path, data in outputs.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_name(f".{path.name}.tmp")
-            temporary.write_bytes(data)
             pending.append((temporary, path))
+            temporary.write_bytes(data)
         for temporary, path in pending:
             os.replace(temporary, path)
+        for path in stale:
+            path.unlink()
+    except BaseException:
+        for path, data in before.items():
+            if data is None:
+                path.unlink(missing_ok=True)
+            elif not path.exists() or path.read_bytes() != data:
+                path.write_bytes(data)
+        raise
     finally:
         for temporary, _ in pending:
             temporary.unlink(missing_ok=True)
-    for path in stale:
-        path.unlink()

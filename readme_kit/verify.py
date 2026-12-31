@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from .brief import ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
 from .collect import safe_file, without_block
-from .evidence import contains_code, figures, matched, read_source, readings, values_in
+from .evidence import contains, contains_code, figures, matched, read_source, readings, values_in
 from .links import anchors, urls
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
@@ -79,7 +79,7 @@ def check_shape(value, shape, where, problems):
             path = f"{where}.{key}" if where != "guion" else key
             if key in value:
                 check_shape(value[key], kind, path, problems)
-            elif (where == "guion" and key in TOP_REQUIRED) or (where != "guion" and key not in OPTIONAL):
+            elif (where == "guion" and key in TOP_REQUIRED) or (where != "guion" and (shape is SIDE or key not in OPTIONAL)):
                 problems.append(f"{where}: falta `{key}`")
     elif isinstance(shape, list):
         if not isinstance(value, list):
@@ -102,8 +102,8 @@ def check_claim(problems, repo, where, shown, evidence, values=()):
         return
     if evidence.get("source") == "github":
         # Solo sirve la descripción del repositorio, y solo para repetirla.
-        text = plain(shown).rstrip("…").casefold()
-        if where != "tagline" or not text or text not in {plain(repo.name).casefold()} and not plain(repo.description).casefold().startswith(text):
+        text = plain(shown).rstrip("…")
+        if where != "tagline" or text != plain(repo.name) and not contains(plain(repo.description), text, opening=True):
             problems.append(f"{where}: `source: github` solo sirve en `tagline` para copiar la descripción del repositorio")
         return
     quote, name = evidence.get("quote"), evidence.get("file")
@@ -114,7 +114,8 @@ def check_claim(problems, repo, where, shown, evidence, values=()):
     if trouble:
         problems.append(f"{where}: {trouble}")
         return
-    seen = matched(source, quote)
+    # El texto alternativo describe una imagen: solo respalda la leyenda de esa imagen.
+    seen = matched(source, quote, alt=where.startswith("tour["))
     if seen is None:
         problems.append(f"{where}: la cita no aparece en {name}, o tiene menos de 4 caracteres legibles: «{quote}»")
         return
@@ -131,7 +132,7 @@ def check_claim(problems, repo, where, shown, evidence, values=()):
 def check_name(problems, repo, where, text):
     """Nombres y rótulos sin cita propia: si traen cifras, deben estar escritos así en el README."""
     rest = re.sub(re.escape(repo.name), "", text, flags=re.I)
-    if figures(rest) and plain(text).casefold() not in plain(without_block(repo.readme)).casefold():
+    if figures(rest) and not contains(plain(without_block(repo.readme)), plain(text)):
         problems.append(f"{where}: «{text}» lleva una cifra y no aparece así en el README")
 
 
@@ -141,7 +142,7 @@ def check_brief(brief, repo, gallery=False):
     check_shape(brief, SHAPE, "guion", problems)
     if problems:
         raise Rejected(problems)
-    if brief["repo"] != repo.slug:
+    if brief["repo"].casefold() != repo.slug.casefold():
         problems.append(f"`repo` debe ser {repo.slug}")
     for key, options in (("lang", ["es", "en"]), ("accent", ACCENTS), ("motif", MOTIFS)):
         if brief[key] not in options:
