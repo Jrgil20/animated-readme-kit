@@ -6,9 +6,15 @@ el verificador exige lo mismo a los dos.
 
 import re
 import zlib
+from html import unescape
+
+from .collect import markdown_lines
 
 ACCENTS = ["blue", "cyan", "violet", "amber", "green"]
 MOTIFS = ["orbita", "senal", "blueprint"]
+SCENES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
+DEMOS = ["code", "terminal", "tour"]
+MOST_SCENES = 4
 IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)")
 HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.I)
 NOT_A_SCREENSHOT = re.compile(r"logo|icon|badge|shield|banner|avatar|favicon", re.I)
@@ -19,6 +25,8 @@ ENGLISH = re.compile(r"\b(the|and|that|for|with|this|from|is|of|to)\b", re.I)
 def plain(text):
     """Quita el marcado de Markdown y deja el texto que se lee."""
     text = IMAGE.sub("", text)
+    text = re.sub(r"!\[[^\]]*\](?:\[[^\]]*\])?", "", text)
+    text = re.sub(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*\S+.*$", "", text, flags=re.M)  # destinos de enlaces por referencia
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"[*`]|(?<!\w)_+|_+(?!\w)", "", text)
@@ -26,7 +34,34 @@ def plain(text):
 
 
 def without_code(markdown):
-    return re.sub(r"^(```|~~~).*?^\1\s*$", "", markdown, flags=re.S | re.M)
+    return "".join(line for line, code in markdown_lines(markdown) if not code)
+
+
+def available(brief):
+    return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+
+
+def clean_path(src):
+    return re.sub(r"^\./|^/", "", src.split("?")[0])
+
+
+def images(markdown):
+    """(texto alternativo, destino) de lo que el README enseña: ![a](b), ![a][ref], ![ref] y <img>."""
+    text = without_code(markdown)
+    found = IMAGE.findall(text)
+    targets = {name.casefold(): src for name, src in reversed(re.findall(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M))}  # vale la primera
+    for alt, name in re.findall(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()", text):
+        if (name or alt).casefold() in targets:
+            found.append((alt, targets[(name or alt).casefold()]))
+    for tag in HTML_IMAGE.findall(text):
+        attributes = {key.lower(): unescape(value) for key, _, value in re.findall(r"""(?<![\w-])(src|alt)\s*=\s*(["'])(.*?)\2""", tag, re.I | re.S)}
+        if "src" in attributes:
+            found.append((attributes.get("alt", ""), attributes["src"]))
+    return found
+
+
+def shown_images(markdown):
+    return {clean_path(src) for _, src in images(markdown)}
 
 
 def shorten(text, limit):
@@ -40,7 +75,10 @@ def shorten(text, limit):
 
 def language(markdown):
     text = without_code(markdown)
-    return "es" if len(SPANISH.findall(text)) > len(ENGLISH.findall(text)) else "en"
+    spanish, english = len(SPANISH.findall(text)), len(ENGLISH.findall(text))
+    if spanish == english:
+        return "es" if re.search(r"[áéíóúñ¿¡]", text, re.I) else "en"
+    return "es" if spanish > english else "en"
 
 
 def first_paragraph(markdown):
@@ -55,15 +93,9 @@ def first_paragraph(markdown):
 
 
 def screenshots(markdown, limit=5):
-    found = [(alt, src) for alt, src in IMAGE.findall(markdown)]
-    for tag in HTML_IMAGE.findall(markdown):
-        src = re.search(r'src="([^"]+)"', tag)
-        alt = re.search(r'alt="([^"]*)"', tag)
-        if src:
-            found.append((alt.group(1) if alt else "", src.group(1)))
     shots, seen = [], set()
-    for alt, src in found:
-        path = src.split("?")[0].removeprefix("./")
+    for alt, src in images(markdown):
+        path = clean_path(src)
         if "://" in src or path in seen or NOT_A_SCREENSHOT.search(path):
             continue
         if re.search(r"\.(png|jpe?g|webp)$", path, re.I) and alt.strip():
@@ -79,6 +111,10 @@ def commands(markdown, name, limit=4):
             line = re.sub(r"\s{2,}#.*$", "", raw).strip().removeprefix("$ ")
             if line and not line.startswith("#") and not line.endswith("\\") and len(line) <= 72:
                 lines.append({"text": line, "evidence": {"file": name, "quote": line}})
+        block_quote = plain(block)
+        for item in lines:
+            if len(item["text"]) < 4:
+                item["evidence"]["quote"] = block_quote
         if len(lines) >= 2:
             return lines[:limit]
     return []
@@ -89,8 +125,8 @@ def flow(markdown, name):
     for raw in markdown.splitlines():
         text = plain(raw.strip().lstrip("-> "))
         parts = [part.strip(" .:;") for part in re.split(r"\s*(?:→|-->|=>)\s*", text)]
-        if 3 <= len(parts) <= 6 and all(2 <= len(part) <= 34 for part in parts):
-            return [{"title": part, "evidence": {"file": name, "quote": part}} for part in parts]
+        if 3 <= len(parts) <= 5 and all(2 <= len(part) <= 34 for part in parts):
+            return [{"title": part, "evidence": {"file": name, "quote": text}} for part in parts]
     return []
 
 
@@ -107,10 +143,10 @@ def draft(repo):
         "lang": language(repo.readme),
         "accent": ACCENTS[seed % len(ACCENTS)],
         "motif": MOTIFS[seed // 7 % len(MOTIFS)],
-        "title": repo.name,
+        "title": shorten(repo.name, 40),
         "tagline": tagline,
         "tour": shots,
-        "terminal": [] if shots else commands(repo.readme, repo.readme_name),
+        "terminal": commands(repo.readme, repo.readme_name),
         "flow": flow(without_code(repo.readme), repo.readme_name),
         "metrics": [],
     }

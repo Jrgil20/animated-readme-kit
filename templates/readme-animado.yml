@@ -1,4 +1,4 @@
-# Copia este archivo en .github/workflows/ de tu proyecto.
+# Genera este archivo ya fijado a una versión: python -m readme_kit --workflow
 name: README animado
 
 on:
@@ -17,11 +17,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Cambia `main` por el commit que hayas revisado.
-      - uses: NodoSapien/animated-readme-kit@main
+      - uses: NodoSapien/animated-readme-kit@COMMIT_DEL_KIT
       - name: Guardar si algo cambió
         run: |
-          git add README.md assets/readme
+          git add --update
+          git add assets/readme
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: README animado al día"
           git push

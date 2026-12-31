@@ -9,21 +9,25 @@ import sys
 import tempfile
 import threading
 import unittest
+import xml.etree.ElementTree as ET
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
 from PIL import Image
 
 from readme_kit import generate
-from readme_kit.__main__ import refresh
-from readme_kit.assemble import END, START, insert
-from readme_kit.collect import inspect, parse_slug, safe_file
+from readme_kit.__main__ import main, refresh, usable
+from readme_kit.assemble import END, START, insert, write
+from readme_kit.brief import SCENES, available, draft, images, shown_images
+from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
-from readme_kit.scenes import pick, render
+from readme_kit.links import urls
+from readme_kit.scenes import RENDER, aria, pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
-README = "# demo\n\nOrdena facturas en 3 pasos.\n\n![Panel con 8 salas](shot.png)\n\nBajó de 10.900 a 1.800 tokens. Una respuesta vacía obtiene 50.\n"
+README = "# demo\n\nOrdena facturas en 3 pasos.\n\nLatencia de 1.5 ms y pérdida de -8 puestos. Son 1234567 casos y 0.04 de error.\n\n![Panel con 8 salas](shot.png)\n\nBajó de 10.900 a 1.800 tokens. Una respuesta vacía obtiene 50.\n"
 ART = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270"><style>@keyframes art-a{50%{opacity:.5}}'
     '.art-a{animation:art-a 3s infinite}</style><circle class="art-a" cx="180" cy="135" r="60" fill="#4c8dff"/></svg>'
@@ -54,7 +58,7 @@ class Case(unittest.TestCase):
         self.path.mkdir()
         (self.path / "README.md").write_text(README, encoding="utf-8")
         Image.new("RGB", (64, 36), "navy").save(self.path / "shot.png")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", "--date", "2026-01-01T12:00:00"]):
             subprocess.run(["git", "-C", str(self.path), *args], check=True)
         self.repo = inspect("acme/demo", self.path, languages={"Python": 10})
         self.brief = copy.deepcopy(BRIEF)
@@ -150,7 +154,117 @@ class NewScenesTest(Case):
                 self.assertIn("(prefers-color-scheme:light)", svg)
 
 
+class FiguresTest(Case):
+    def claim(self, text, quote):
+        self.brief["tagline"] = {"text": text, "evidence": cite(quote)}
+        check_brief(self.brief, self.repo)
+
+    def test_exact_values_pass(self):
+        for text, quote in (("1.5 ms", "Latencia de 1.5 ms"), ("1,5 ms", "Latencia de 1.5 ms"), ("-8 puestos", "pérdida de -8 puestos"), ("1.234.567 casos", "Son 1234567 casos"), ("10900 tokens", "Bajó de 10.900 a 1.800")):
+            with self.subTest(text):
+                self.claim(text, quote)
+
+    def test_other_magnitudes_and_signs_fail(self):
+        for text, quote in (("15 ms", "Latencia de 1.5 ms"), ("8 puestos", "pérdida de -8 puestos"), ("+8 puestos", "pérdida de -8 puestos"), ("4 de error", "0.04 de error")):
+            with self.subTest(text), self.assertRaises(Rejected):
+                self.claim(text, quote)
+
+    def test_markdown_cannot_smuggle_figures(self):
+        for quote in ("![999 pedidos](panel.png)", "[Ordena facturas](https://demo.test/999)", "<!-- 999 -->"):
+            with self.subTest(quote), self.assertRaises(Rejected):
+                self.claim("999 pedidos", quote)
+
+    def test_quotes_cannot_cut_a_figure_or_a_word(self):
+        self.repo.description = "Total 123 casos"
+        text = README + "\nTotal 123 casos. Pagas 12,5 al mes. Desordena todo.\n\n![Panel con 8 casos](a.png)\n"
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        self.claim("Total 123", "Total 123")
+        for quote in ("Total 12", "Pagas 12", "ordena todo", "Panel con 8 casos"):
+            with self.subTest(quote), self.assertRaises(Rejected):
+                self.claim(quote, quote)
+        self.brief["tagline"] = {"text": "Total 12", "evidence": {"source": "github"}}
+        self.rejects("solo sirve en `tagline`", check_brief, self.brief, self.repo)
+        self.brief["tagline"] = {"text": "Total 123 casos", "evidence": cite("Total 123 casos")}
+        self.brief["title"] = "Total 12"
+        self.rejects("lleva una cifra", check_brief, self.brief, self.repo)
+
+    def test_alt_text_only_backs_its_caption(self):
+        text = '# demo\n\n<img src="shot.png" alt="Panel con 8 casos">\n\nOrdena facturas en 3 pasos. Bajó de 10.900 a 1.800 tokens.\n'
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        brief = {**self.brief, "metrics": [], "tour": [{"image": "shot.png", "caption": "Panel con 8 casos"}]}
+        check_brief(brief, self.repo)
+        brief["tour"].append({"image": "otra.png", "caption": "Panel con 8 casos"})
+        (self.path / "otra.png").write_bytes((self.path / "shot.png").read_bytes())
+        self.rejects("tour[1]", check_brief, brief, self.repo)
+
+    def test_hidden_markdown_and_ranges_are_not_evidence(self):
+        text = README + "\nRango 12-30 días.\n\n![Panel con 9 casos][s]\n\n[s]: a.png\n[t]: https://x.test/777-dias\n"
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        self.claim("30 días", "30 días")
+        self.claim("12-30 días", "Rango 12-30 días.")
+        for quote in ("-30 días", "Panel con 9 casos", "777-dias"):
+            with self.subTest(quote), self.assertRaises(Rejected):
+                self.claim(quote, quote)
+
+    def test_each_side_needs_its_value(self):
+        self.brief["metrics"][0]["before"]["value"] = None
+        self.rejects("falta `value`", check_brief, self.brief, self.repo)
+
+    def test_the_kit_block_is_not_a_source(self):
+        text = README + f"\n{START}\n[Gratis para siempre](#demo)\n{END}\n"
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        with self.assertRaises(Rejected):
+            self.claim("Gratis", "Gratis para siempre")
+
+    def test_github_source_only_repeats_the_description(self):
+        self.repo.description = "Ordena facturas de 2 tiendas"
+        self.brief["tagline"] = {"text": "Ordena facturas de 2 tiendas", "evidence": {"source": "github"}}
+        check_brief(self.brief, self.repo)
+        self.brief["metrics"] = [{"value": 999, "label": "clientes", "evidence": {"source": "github"}}]
+        self.rejects("solo sirve en `tagline`", check_brief, self.brief, self.repo)
+
+    def test_metric_has_a_single_variant(self):
+        self.brief["metrics"][0]["value"] = 1800
+        self.rejects("no ambos", check_brief, self.brief, self.repo)
+
+    def test_figures_are_shown_without_rounding(self):
+        self.brief["metrics"] = [{"label": "error", "value": 0.04, "unit": "%", "note": "Solo una muestra", "evidence": cite("0.04 de error")}, {"label": "casos", "value": 1234567, "evidence": cite("Son 1234567 casos")}]
+        check_brief(self.brief, self.repo)
+        svg = render(self.brief, self.repo)["metrics.svg"]
+        for text in (">0,04 %<", ">1.234.567<", ">Solo una muestra<"):
+            self.assertIn(text, svg)
+
+    def test_names_with_figures_must_be_in_the_readme(self):
+        self.brief["title"] = "99 premios"
+        self.rejects("lleva una cifra", check_brief, self.brief, self.repo)
+
+    def test_null_and_wrong_types_are_reported(self):
+        self.brief["metrics"][0]["note"] = None
+        check_brief(self.brief, self.repo)
+        for change in ({"value": []}, {"note": 3}, {"max": True}, {"extra": 1}):
+            with self.subTest(change), self.assertRaises(Rejected):
+                check_brief({**self.brief, "metrics": [{**self.brief["metrics"][0], **change}]}, self.repo)
+
+
 class PickTest(Case):
+    def test_mentioning_a_file_is_not_showing_it(self):
+        self.repo.readme = "# demo\n\nEl archivo shot.png no está insertado.\n"
+        self.assertIn("tour", pick(self.brief, self.repo))
+
+    def test_limits_apply_to_saved_briefs_too(self):
+        self.brief["terminal"] = [{"text": "Ordena facturas", "evidence": cite("Ordena facturas")}]
+        self.brief["scenes"] = ["hero", "tour", "terminal"]
+        self.rejects("una sola demostración", check_brief, self.brief, self.repo)
+        check_brief(self.brief, self.repo, gallery=True)
+        self.brief["limits"] = [{"title": "Ordena facturas", "evidence": cite("Ordena facturas")}]
+        self.brief["flow"] = self.brief["limits"] * 3
+        self.brief["scenes"] = ["hero", "flow", "metrics", "limits", "tour"]
+        self.rejects("admite hasta 4", check_brief, self.brief, self.repo)
+
     def test_tour_only_when_readme_has_no_screenshots(self):
         self.assertEqual(pick(self.brief, self.repo), ["hero", "metrics"])
         self.repo.readme = "# demo\n"
@@ -191,9 +305,7 @@ class HistoryTest(Case):
         self.assertIn("4 commits · 3 días con actividad", files["history.svg"])
 
     def test_long_histories_are_grouped(self):
-        from datetime import date, timedelta
-
-        unit, bars = buckets([date(2025, 1, 1) + timedelta(days=i) for i in range(365)])
+        unit, _, bars = buckets([date(2025, 1, 1) + timedelta(days=i) for i in range(365)])
         self.assertEqual((unit, len(bars), sum(n for _, n in bars)), ("month", 12, 365))
 
     def test_ai_cannot_write_the_figures(self):
@@ -222,14 +334,249 @@ class RefreshTest(Case):
     def test_refresh_fails_when_the_readme_no_longer_says_it(self):
         refresh(self.path)
         readme = self.path / "README.md"
-        # El texto sigue en el bloque del kit, pero el proyecto ya no lo afirma.
+        # El lema queda, idéntico a su cita, en el texto alternativo que puso el kit. No cuenta.
+        brief = json.loads((self.path / "assets/readme/source/brief.json").read_text(encoding="utf-8"))
+        brief["tagline"]["evidence"]["quote"] = brief["tagline"]["text"]
+        (self.path / "assets/readme/source/brief.json").write_text(json.dumps(brief), encoding="utf-8")
+        refresh(self.path)
         readme.write_text(readme.read_text(encoding="utf-8").replace("Ordena facturas en 3 pasos.\n", "Ordena recibos.\n"), encoding="utf-8")
-        with self.assertRaises(Rejected):
+        self.assertIn(brief["tagline"]["text"], readme.read_text(encoding="utf-8"))
+        with self.assertRaises(Rejected) as caught:
             refresh(self.path)
+        self.assertIn("tagline: la cita no aparece", str(caught.exception))
 
     def test_generated_files_are_not_evidence(self):
         self.brief["tagline"]["evidence"] = {"file": "assets/readme/source/brief.json", "quote": "Ordena facturas en 3 pasos"}
         self.rejects("no sirve como fuente", check_brief, self.brief, self.repo)
+
+
+class WriteTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.files = render(self.brief, self.repo, ART)
+
+    def write(self, **extra):
+        write(self.path, "README.md", (self.path / "README.md").read_text(encoding="utf-8"), extra.pop("files", self.files), **extra)
+
+    def test_foreign_files_stop_everything(self):
+        mine = self.path / "assets/readme/hero.svg"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("mío", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.write()
+        self.assertEqual(mine.read_text(encoding="utf-8"), "mío")
+        self.assertEqual((self.path / "README.md").read_text(encoding="utf-8"), README)
+
+    def test_only_untouched_leftovers_are_removed(self):
+        self.write()
+        few = {name: svg for name, svg in self.files.items() if name.startswith("hero")}
+        old = self.path / "assets/readme/metrics.svg"
+        original = old.read_text(encoding="utf-8")
+        old.write_text("editado", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.write(files=few)
+        old.write_text(original, encoding="utf-8")
+        self.write(files=few)
+        self.assertFalse(old.exists())
+
+    def test_crlf_checkout_is_not_an_edit(self):
+        self.write()
+        for path in (self.path / "assets/readme").rglob("*"):
+            if path.is_file():
+                path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.brief["title"] = "Otro"
+        self.write(files=render(self.brief, self.repo, ART))
+        self.assertIn("Otro", (self.path / "assets/readme/hero.svg").read_text(encoding="utf-8"))
+
+    def test_a_failure_halfway_restores_everything(self):
+        self.write()
+        before = {p: p.read_bytes() for p in self.path.rglob("*") if p.is_file() and ".git" not in p.parts}
+        real, calls = os.replace, []
+
+        def fail_third(a, b):
+            calls.append(b)
+            if len(calls) == 3:
+                raise OSError("disco lleno")
+            real(a, b)
+
+        self.brief["title"] = "Otro"
+        with mock.patch("readme_kit.assemble.os.replace", fail_third), self.assertRaises(OSError):
+            self.write(files=render(self.brief, self.repo, ART))
+        self.assertEqual({p: p.read_bytes() for p in self.path.rglob("*") if p.is_file() and ".git" not in p.parts}, before)
+
+    def test_indented_example_and_line_endings_survive(self):
+        example = f"    {START}\n    ejemplo\n    {END}\n"
+        self.assertIn(example, insert(f"# demo\n\n{example}", self.files))
+        fenced = f"- Ejemplo\n~~~md\n{START}\nhttps://ejemplo.test ![x](a.png)\n{END}\n\n~~~\n"
+        inside = f"{START}\n  https://ejemplo.test ![x](a.png)\n  {END}\n"
+        for text in (
+            fenced,
+            f"- Ejemplo:\n\n      {START}\n      https://ejemplo.test ![x](a.png)\n      {END}\n",
+            f"- ~~~md\n  {inside}  ~~~\n",
+            f"~~~\n    ~~~\n{START}\nhttps://ejemplo.test ![x](a.png)\n{END}\n~~~\n",
+            f"1. Uno\n   - Dos\n\n     ```md\n     {START}\n     https://ejemplo.test ![x](a.png)\n     {END}\n     ```\n",
+        ):
+            with self.subTest(text):
+                self.assertIn(text, insert(f"# demo\n\n{text}", self.files))
+                self.assertEqual((urls(text), shown_images(text)), (set(), set()))
+        listed = "- Uno\n\n    [web](https://si.test)\n\nTexto\n    [seguido](https://tambien.test)\n"
+        self.assertEqual(urls(listed), {"https://si.test", "https://tambien.test"})
+        self.assertTrue(insert("\ufeffSin título\r\n", self.files).startswith("\ufeff" + START))
+        marked = insert("\ufeffSin título\r\n", self.files)
+        self.assertEqual(insert(marked, self.files), marked)
+        self.assertEqual(without_block(marked).strip("\ufeff\r\n"), "Sin título")
+        final = insert("# demo\r\n\r\nUno.\r\nDos.\r\n", self.files)
+        self.assertTrue(final.endswith("Uno.\r\nDos.\r\n"))
+        self.assertEqual(final.count("\n"), final.count("\r\n"))
+        self.assertEqual(insert(final, self.files), final)
+        (self.path / "README.md").write_bytes(b"# demo\n\nA\xf1o\n")
+        with self.assertRaisesRegex(ValueError, "UTF-8"):
+            inspect("acme/demo", self.path)
+
+    def test_never_writes_through_symlinks(self):
+        outside = self.path.parent / "fuera"
+        outside.mkdir()
+        (self.path / "assets").mkdir()
+        (self.path / "assets/readme").symlink_to(outside)
+        with self.assertRaises(ValueError):
+            self.write()
+        self.assertEqual(list(outside.iterdir()), [])
+        (self.path / "assets/readme").unlink()
+        victim = self.path.parent / "victima.txt"
+        victim.write_text("intacta", encoding="utf-8")
+        (self.path / "README.md").unlink()
+        (self.path / "README.md").symlink_to(victim)
+        with self.assertRaises(ValueError):
+            self.write()
+        self.assertEqual(victim.read_text(encoding="utf-8"), "intacta")
+
+    def test_broken_marks_are_an_error(self):
+        for bad in (f"{END}\n{START}\n", f"{START}\nx\n", f"{START}\n{END}\n" * 2):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                insert(f"# demo\n{bad}", self.files)
+        example = f"# demo\n\n```\n{START}\n```\n"
+        self.assertIn(f"```\n{START}\n```", insert(example, self.files))
+
+    def test_readme_variants(self):
+        self.assertTrue(insert("# Solo", self.files).startswith("# Solo\n\n" + START))
+        loose = self.path.parent / "suelto"
+        loose.mkdir()
+        subprocess.run(["git", "init", "-q", str(loose)], check=True)
+        with self.assertRaisesRegex(ValueError, "no tiene commits"):
+            inspect("a/b", loose)
+        (self.path / "README.md").rename(self.path / "README.rst")
+        with self.assertRaisesRegex(ValueError, "solo trabaja con Markdown"):
+            inspect("acme/demo", self.path)
+        (self.path / "readme.md").write_text("# sin añadir a git\n", encoding="utf-8")
+        self.assertEqual(inspect("acme/demo", self.path).readme, "# sin añadir a git\n")
+
+
+class SceneTest(Case):
+    def test_every_scene_shows_its_text(self):
+        self.repo.readme = "# demo\n"
+        quoted = {"evidence": cite("Ordena facturas")}
+        self.brief.update(
+            terminal=[{"text": "Ordena", **quoted}], limits=[{"title": "Nada más", **quoted}], history={},
+            flow=[{"title": title, "detail": "algo", **quoted} for title in ("Uno", "Dos", "Tres")],
+            code={"title": "Cambio", **quoted, "before": {"label": "A", "file": "README.md", "code": "viejo()"}, "after": {"label": "B", "file": "README.md", "code": "nuevo()"}},
+        )
+        self.brief["scenes"] = available(self.brief)
+        with mock.patch("readme_kit.scenes.commit_days", return_value=[date(2026, 1, day) for day in (1, 2, 3)]):
+            files = render(self.brief, self.repo, ART)
+        check_files(files)
+        expected = {"hero": "Demo", "tour": "Panel con 8 salas", "code": "nuevo()", "terminal": "Ordena", "flow": "Tres", "metrics": "10.900", "history": "1 commit", "limits": "Nada más"}
+        self.assertEqual(set(expected), set(SCENES))
+        self.assertEqual(set(RENDER), set(SCENES))
+        for name, text in expected.items():
+            for suffix in ("", "-mobile"):
+                with self.subTest(name + suffix):
+                    root = ET.fromstring(files[f"{name}{suffix}.svg"])
+                    drawn = ["".join(node.itertext()) for node in root.iter("{http://www.w3.org/2000/svg}text")]
+                    self.assertTrue(any(text in row for row in drawn), drawn)
+                    self.assertIn("@media (prefers-reduced-motion:reduce){*{animation:none!important}}", files[f"{name}{suffix}.svg"])
+
+    def test_long_labels_leave_room_for_the_value(self):
+        self.brief["metrics"][0]["before"]["label"] = "Resultados de la evaluación sobre el lote completo"
+        self.brief["metrics"][0]["unit"] = "segundos"
+        svg = render(self.brief, self.repo)["metrics-mobile.svg"]
+        self.assertNotIn(">Resultados de la evaluación sobre el lote completo<", svg)
+
+    def test_history_grouping(self):
+        for total, unit in ((24, "day"), (25, "week"), (200, "month"), (365 * 40, "year")):
+            got, step, bars = buckets([date(1990, 1, 1) + timedelta(days=i) for i in range(total)])
+            with self.subTest(total):
+                self.assertEqual((got, sum(n for _, n in bars)), (unit, total))
+                self.assertLessEqual(len(bars), 24)
+
+    def test_sparse_history_and_real_week_dates(self):
+        def spoken(days):
+            with mock.patch("readme_kit.scenes.commit_days", return_value=days):
+                return aria(render({**self.brief, "history": {}, "scenes": ["hero", "history"]}, self.repo)["history.svg"])
+
+        self.assertIn("3 días con actividad", spoken([date(2000, 1, 1), date(2025, 1, 1), date(2026, 1, 1)]))
+        self.assertIn("1 ene 2025 – 25 ene 2025", spoken([date(2025, 1, day) for day in range(1, 26)]))
+
+    def test_long_names_wrap_without_losing_letters(self):
+        for title in ("awesome-github-profile-readme", "github-readme-streak-stats", "x" * 40, "W" * 40):
+            self.brief["title"] = title
+            for name in ("hero.svg", "hero-mobile.svg"):
+                root = ET.fromstring(render(self.brief, self.repo, ART)[name])
+                drawn = "".join("".join(node.itertext()) for node in root.iter("{http://www.w3.org/2000/svg}text"))
+                with self.subTest(title + name):
+                    self.assertIn(title, drawn)
+
+    def test_draft_drops_what_fails_and_keeps_going(self):
+        self.repo.readme = "# demo\n\n![Una captura](falta.png)\n\n```bash\nls\npwd\n```\n"
+        (self.path / "README.md").write_text(self.repo.readme, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            brief = usable(draft(self.repo), self.repo)
+        check_brief(brief, self.repo)
+        self.assertNotIn("tour", brief)
+        self.assertIn("terminal", brief)
+        self.repo.readme, self.repo.slug = "# Demo\n", "acme/" + "x" * 41
+        render(usable(draft(self.repo), self.repo), self.repo)
+
+
+class CommandTest(Case):
+    def test_a_draft_over_a_readme_with_signature_can_be_refreshed(self):
+        readme = self.path / "README.md"
+        readme.write_bytes("\ufeffOrganiza documentos de toda la familia en carpetas.\r\n".encode())
+        with mock.patch("readme_kit.collect.api", return_value={}), mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "acme/demo"}), contextlib.redirect_stdout(io.StringIO()):
+            main(["acme/demo", "--into", str(self.path), "--no-ai", "--briefs", str(self.path.parent / "guiones")])
+            first = readme.read_bytes()
+            refresh(self.path)
+            refresh(self.path)
+        self.assertEqual(readme.read_bytes(), first)
+        self.assertTrue(first.startswith("\ufeff".encode()))
+
+    def test_redo_keeps_the_old_pair_if_the_drawing_fails(self):
+        folder = self.path.parent / "guiones"
+        folder.mkdir()
+        (folder / "acme__demo.json").write_text("{}", encoding="utf-8")
+        (folder / "acme__demo.svg").write_text(ART, encoding="utf-8")
+        with mock.patch.multiple("readme_kit.__main__", collect=lambda *_: self.repo), mock.patch.multiple(
+            generate, available=lambda: True, write_brief=lambda *_: self.brief, draw_art=mock.Mock(side_effect=RuntimeError("sin arte"))
+        ), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            main(["acme/demo", "--redo", "--briefs", str(folder)])
+        self.assertEqual((folder / "acme__demo.json").read_text(encoding="utf-8"), "{}")
+
+    def test_options_that_would_be_ignored_are_errors(self):
+        for args in (["--refresh", ".", "--briefs", "x"], ["a/b", "--into", ".", "--scenes", "all,"], ["a/b", "--scenes", "all,hero"]):
+            with self.subTest(args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+                main(args)
+            self.assertEqual(caught.exception.code, 2)
+
+
+class LinksTest(unittest.TestCase):
+    def test_code_and_reference_images(self):
+        self.assertEqual(images('<img src="a.png" alt="Uno" data-src="b.png" data-alt="Dos">'), [("Uno", "a.png")])
+        self.assertEqual(images("![Uno][s]\n\n[s]: a.png\n[s]: b.png\n"), [("Uno", "a.png")])
+        self.assertEqual(urls("Texto\n\n    https://sangrado.test\n\n~~~~\nhttps://valla.test\n~~~\n~~~~\n"), set())
+        self.assertEqual(shown_images("![Panel][s] y ![otra]\n\n[s]: ./app.png\n[otra]: b.png\n"), {"app.png", "b.png"})
+
+    def test_reads_destinations_like_github(self):
+        text = "[A](https://e.test/T_(A)) y `https://codigo.test` y https://suelto.test/x).\n<a href=\"https://h.test/?a=1&amp;b=2\">h</a>\n```\nhttps://cerca.test\n```\n"
+        self.assertEqual(urls(text), {"https://e.test/T_(A)", "https://suelto.test/x", "https://h.test/?a=1&b=2"})
 
 
 class ArtTest(Case):
@@ -252,6 +599,10 @@ class ArtTest(Case):
             ART.replace("</svg>", '<circle r="4"><animate attributeName="r" values="1;4" dur="3s" repeatCount="indefinite"/></circle></svg>'),
             '<!DOCTYPE svg [<!ENTITY a "b">]>' + ART,
             ART.replace("</svg>", ""),
+            ART.replace("infinite}", "infinite;background:image-set('https://evil.test/x' 1x)}"),
+            ART.replace("infinite}", "infinite;fill:url/**/(https://evil.test/x)}"),
+            ART.replace("infinite}", "infinite;position:fixed}"),
+            ART.replace("</style>", ".art-a~*{opacity:0}</style>"),
         ):
             with self.subTest(bad[-90:]), self.assertRaises(Rejected):
                 check_art(bad)
@@ -298,6 +649,39 @@ class GenerateTest(Case):
             with self.assertRaises(RuntimeError):
                 generate.draw_art(BRIEF, self.repo)
         self.assertEqual(ask.call_count, generate.ATTEMPTS)
+
+    def test_ai_cannot_ask_for_five_scenes_or_history(self):
+        for extra in ({"history": {}}, {"scenes": ["hero", "metrics", "tour", "code", "limits"]}):
+            with self.subTest(extra), mock.patch.object(generate, "ask", return_value=json.dumps({**BRIEF, **extra})), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(RuntimeError):
+                    generate.write_brief(self.repo, lambda brief: None)
+
+    def test_key_is_not_sent_to_another_server(self):
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers["Authorization"])
+                self.send_response(200)
+                self.end_headers()
+
+            def do_POST(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{other.server_port}/")
+                self.end_headers()
+
+            def log_message(self, *_):
+                pass
+
+        first, other = (http.server.HTTPServer(("127.0.0.1", 0), Handler) for _ in range(2))
+        for server in (first, other):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        with mock.patch.dict(os.environ, {"AI_COMMAND": "", "AI_BASE_URL": f"http://127.0.0.1:{first.server_port}", "AI_MODEL": "m", "AI_API_KEY": "k"}):
+            with self.assertRaisesRegex(RuntimeError, "otro servidor"):
+                generate.ask("hola")
+        self.assertEqual(seen, [])
 
     def test_openai_compatible_api(self):
         seen = {}

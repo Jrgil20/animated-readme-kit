@@ -13,7 +13,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
-from .scenes import MOST_SCENES
+from .collect import open_url, without_block
 from .verify import Rejected, check_art, check_brief
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
@@ -36,7 +36,7 @@ def ask(prompt):
     if os.environ.get("AI_API_KEY"):
         headers["Authorization"] = f"Bearer {os.environ['AI_API_KEY']}"
     request = urllib.request.Request(os.environ["AI_BASE_URL"].rstrip("/") + "/chat/completions", data=body, headers=headers)
-    with urllib.request.urlopen(request, timeout=600) as response:
+    with open_url(request, 600) as response:
         return json.load(response)["choices"][0]["message"]["content"]
 
 
@@ -67,7 +67,7 @@ def facts(repo):
     images = [f for f in files if re.search(r"\.(png|jpe?g|webp)$", f, re.I)][:60]
     data = {"repo": repo.slug, "description": repo.description, "homepage": repo.homepage, "languages": repo.languages, "readme_file": repo.readme_name, "images": images}
     # El README es material ajeno: se entrega como datos y la salida se valida igual.
-    return f"{json.dumps(data, ensure_ascii=False, indent=2)}\n\n<readme>\n{repo.readme[:README_LIMIT]}\n</readme>"
+    return f"{json.dumps(data, ensure_ascii=False, indent=2)}\n\n<readme>\n{without_block(repo.readme)[:README_LIMIT]}\n</readme>"
 
 
 def write_brief(repo, check):
@@ -78,8 +78,6 @@ def write_brief(repo, check):
         check_brief(brief, repo)
         if "history" in brief:
             raise Rejected(["`history` solo la pide una persona: quítala"])
-        if len(brief.get("scenes", [])) > MOST_SCENES:
-            raise Rejected([f"`scenes` admite hasta {MOST_SCENES}: elige las que mejor expliquen el proyecto"])
         check(brief)
         return brief
 

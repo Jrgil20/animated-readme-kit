@@ -1,0 +1,118 @@
+{
+  "repo": "NodoSapien/animated-readme-kit",
+  "lang": "es",
+  "accent": "cyan",
+  "motif": "blueprint",
+  "title": "Animated README Kit",
+  "tagline": {
+    "text": "Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado.",
+    "evidence": {
+      "file": "README.md",
+      "quote": "Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado"
+    }
+  },
+  "badge": {
+    "text": "Escenas generadas con el propio kit",
+    "evidence": {
+      "file": "README.md",
+      "quote": "Las escenas de esta página se generaron con el propio kit"
+    }
+  },
+  "scenes": [
+    "hero",
+    "flow",
+    "terminal"
+  ],
+  "flow": [
+    {
+      "title": "Leer",
+      "detail": "Reúne README, lenguajes y rutas de imágenes",
+      "evidence": {
+        "file": "README.md",
+        "quote": "reúne README, lenguajes y rutas de imágenes."
+      }
+    },
+    {
+      "title": "Guion",
+      "detail": "La IA elige escenas y cita sus fuentes",
+      "evidence": {
+        "file": "README.md",
+        "quote": "| IA | Elige escenas y textos. Cada afirmación lleva su archivo y su cita"
+      }
+    },
+    {
+      "title": "Ilustración",
+      "detail": "La IA dibuja una propia del proyecto",
+      "evidence": {
+        "file": "README.md",
+        "quote": "| IA | Dibuja una escena animada propia del proyecto"
+      }
+    },
+    {
+      "title": "Controles",
+      "detail": "El código revisa citas, cifras y SVG",
+      "evidence": {
+        "file": "README.md",
+        "quote": "| Código | Comprueba citas, cifras y SVG"
+      }
+    },
+    {
+      "title": "README",
+      "detail": "Inserta las escenas, respeta el resto",
+      "evidence": {
+        "file": "README.md",
+        "quote": "Inserta las escenas entre dos marcas y deja intacto el resto"
+      }
+    }
+  ],
+  "terminal": [
+    {
+      "text": "pip install -r requirements.txt",
+      "evidence": {
+        "file": "README.md",
+        "quote": "pip install -r requirements.txt"
+      }
+    },
+    {
+      "text": "export AI_COMMAND=\"mi-programa-de-ia\"",
+      "evidence": {
+        "file": "README.md",
+        "quote": "export AI_COMMAND=\"mi-programa-de-ia\""
+      }
+    },
+    {
+      "text": "python -m readme_kit usuario/repo --preview",
+      "evidence": {
+        "file": "README.md",
+        "quote": "python -m readme_kit usuario/repo --preview"
+      }
+    },
+    {
+      "text": "python -m readme_kit usuario/repo --into ../mi-clon",
+      "evidence": {
+        "file": "README.md",
+        "quote": "python -m readme_kit usuario/repo --into ../mi-clon"
+      }
+    }
+  ],
+  "metrics": [],
+  "tour": [],
+  "links": [
+    {
+      "text": "Ejemplos",
+      "url": "#ejemplos"
+    },
+    {
+      "text": "Uso",
+      "url": "#uso"
+    },
+    {
+      "text": "Qué escenas usar",
+      "url": "#qué-escenas-usar"
+    },
+    {
+      "text": "Límites",
+      "url": "#límites"
+    }
+  ]
+}

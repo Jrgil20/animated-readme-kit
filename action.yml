@@ -20,5 +20,6 @@ runs:
         TARGET: ${{ inputs.path }}
         KIT: ${{ github.action_path }}
       run: |
-        pip install --quiet -r "$KIT/requirements.txt"
-        PYTHONPATH="$KIT" python -m readme_kit --refresh "$TARGET"
+        pip install --quiet --require-hashes --only-binary :all: -r "$KIT/requirements-action.txt"
+        # -P: no buscar módulos en la carpeta del proyecto, para no ejecutar nada suyo.
+        PYTHONPATH="$KIT" python -P -m readme_kit --refresh "$TARGET"

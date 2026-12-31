@@ -5,8 +5,8 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}.rise{animation:rise .7s ease-out backwards}
 @keyframes dash{to{stroke-dashoffset:-20}}.line{animation:dash .9s linear infinite}
 @keyframes lit{0%{stroke:#a78bfa;fill:#141926}19.7%{stroke:#a78bfa;fill:#141926}25.7%,100%{stroke:#232833;fill:#0f1218}}
-.box{fill:#0f1218;stroke:#232833;stroke-width:1.5;animation:lit 7.6s linear infinite backwards}
-@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#a78bfa"]{fill:#6d3fd4}.ui [stroke="#a78bfa"]{stroke:#6d3fd4}@keyframes lit{0%{stroke:#6d3fd4;fill:#eef3fb}19.7%{stroke:#6d3fd4;fill:#eef3fb}25.7%,100%{stroke:#d1d9e0;fill:#f6f8fa}}.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1.5;animation:lit 7.6s linear infinite backwards}}
+.box{fill:#0f1218;stroke:#232833;stroke-width:1.5;animation:lit 7.6s linear infinite}
+@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#a78bfa"]{fill:#6d3fd4}.ui [stroke="#a78bfa"]{stroke:#6d3fd4}@keyframes lit{0%{stroke:#6d3fd4;fill:#eef3fb}19.7%{stroke:#6d3fd4;fill:#eef3fb}25.7%,100%{stroke:#d1d9e0;fill:#f6f8fa}}.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1.5;animation:lit 7.6s linear infinite}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <g class="ui">
