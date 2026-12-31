@@ -8,6 +8,7 @@ import base64
 import io
 import math
 import re
+import zlib
 from decimal import Decimal
 from html import escape
 
@@ -137,6 +138,42 @@ def document(w, h, title, style, body, picture="", themed=True):
 RISE = "@keyframes rise{from{opacity:0;transform:translateY(10px)}}.rise{animation:rise .7s ease-out backwards}"
 
 
+def typing(text, step):
+    """CSS de la insignia que se escribe sola, en bucle: entera, luego borra y reescribe solo el final, y vuelta a empezar.
+
+    El cursor va con las letras. Pasa casi todo el tiempo quieta y completa, y así se ve también sin animación.
+    """
+    n, write, erase = len(text), 0.055, 0.03
+    # Lo que se reescribe: lo que sigue al último separador o, si no hay, la última palabra.
+    cut = text.rfind(" · ") + 3 if " · " in text else text.rfind(" ") + 1
+    cut = cut or n // 2
+    # La espera depende del texto: varias portadas en una página no van a la vez.
+    hold = 6 + zlib.crc32(text.encode()) % 30 / 10
+    clock, moves, turns = 0.4, [], [[] for _ in text]
+    for start, stop, wait in ((0, n, hold), (n, cut, 0.5), (cut, n, hold), (n, 0, 0.5)):
+        pace = write if stop > start else erase
+        for i in range(min(start, stop), max(start, stop)):
+            turns[i].append((clock + (i - start + 1 if stop > start else start - i) * pace, int(stop > start)))
+        moves.append((clock, start, stop, clock + abs(stop - start) * pace))
+        clock = moves[-1][3] + wait
+    css = []
+    for i, steps in enumerate(turns):
+        if text[i] != " ":
+            frames = "".join(f"{100 * at / clock:.2f}%{{opacity:{shown}}}" for at, shown in steps)
+            css.append(f"@keyframes k{i}{{0%{{opacity:0}}{frames}100%{{opacity:0}}}}.k{i}{{animation:k{i} {clock:.1f}s step-end infinite}}")
+    # La posición final es la de reposo; el resto se mide hacia atrás desde ella.
+    at = lambda place: f"transform:translateX({(place - n) * step:.1f}px)"
+    path = "".join(
+        f"{100 * begin / clock:.2f}%{{{at(start)};animation-timing-function:steps({abs(stop - start)})}}{100 * end / clock:.2f}%{{{at(stop)}}}"
+        for begin, start, stop, end in moves
+    )
+    css.append(f"@keyframes pen{{0%{{{at(0)}}}{path}100%{{{at(0)}}}}}.pen{{animation:pen {clock:.1f}s infinite}}")
+    # Mientras escribe o borra, el cursor no parpadea.
+    busy = "".join(f"{100 * begin / clock:.2f}%{{opacity:1}}{100 * end / clock:.2f}%{{opacity:0}}" for begin, _, _, end in moves)
+    css.append(f"@keyframes busy{{0%{{opacity:0}}{busy}100%{{opacity:0}}}}.busy{{opacity:0;animation:busy {clock:.1f}s step-end infinite}}")
+    return "".join(css)
+
+
 # ------------------------------- FONDOS -------------------------------
 def orbita(w, h, accent):
     cx, cy = (w - 165, h / 2 - 14) if w == WIDE else (w - 60, 74)
@@ -241,7 +278,7 @@ def hero(brief, repo, narrow=False, art=None):
     size, title_rows = headline(brief["title"], sizes["title"], room - (90 if narrow and not art else 0))
     text_size = sizes["text"]
     rows = wrap(brief["tagline"]["text"], text_size, room, 6 if narrow or art else 4, split=True)
-    kicker = brief.get("badge", {}).get("text", "")
+    kicker, written = brief.get("badge", {}).get("text", ""), ""
     y = 58 if narrow else 66
     body = []
     if kicker:
@@ -249,10 +286,12 @@ def hero(brief, repo, narrow=False, art=None):
         if kicker_size < 9:
             raise ValueError(f"La insignia es demasiado larga: «{kicker}»")
         # Una letra por elemento, en rejilla fija: el tecleo no depende de la fuente.
+        written = typing(kicker, kicker_size * 0.62)
         for i, ch in enumerate(kicker):
             if ch != " ":
-                body.append(f'<text class="key" style="animation-delay:{i * 45}ms" x="{pad + i * kicker_size * 0.62:.1f}" y="{y}" font-size="{kicker_size:.1f}" fill="{accent}" font-family="{MONO}">{escape(ch)}</text>')
-        body.append(f'<rect class="caret" x="{pad + len(kicker) * kicker_size * 0.62 + 4:.1f}" y="{y - 11}" width="7" height="14" fill="{accent}"/>')
+                body.append(f'<text class="key k{i}" x="{pad + i * kicker_size * 0.62:.1f}" y="{y}" font-size="{kicker_size:.1f}" fill="{accent}" font-family="{MONO}">{escape(ch)}</text>')
+        box = f'x="{pad + len(kicker) * kicker_size * 0.62 + 4:.1f}" y="{y - 11}" width="7" height="14" fill="{accent}"/>'
+        body.append(f'<g class="pen"><rect class="caret" {box}<rect class="busy" {box}</g>')
         y += 14
     y += size
     for i, row in enumerate(title_rows):
@@ -278,7 +317,7 @@ def hero(brief, repo, narrow=False, art=None):
     h = max(h, 250 if not narrow else 0)
     motif_style, motif = ("", picture) if art else MOTIFS[brief["motif"]](w, h if not has_languages else bar_y + 44, accent)
     style = (
-        RISE + "@keyframes key{from{opacity:0}}.key{animation:key 1ms backwards}@keyframes caret{50%{opacity:0}}.caret{animation:caret 1.1s steps(1) infinite}"
+        RISE + written + "@keyframes caret{50%{opacity:0}}.caret{animation:caret 1.1s steps(1) infinite}"
         f"@keyframes grow{{from{{transform:scaleX(0)}}}}.grow{{transform-origin:{pad}px 0;animation:grow 1.4s .5s ease-out backwards}}" + motif_style
     )
     title = f"{brief['title']}: {brief['tagline']['text']}"
