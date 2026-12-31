@@ -104,10 +104,16 @@ El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a corr
 
 ## Mantenerlo al día
 
-`--into` guarda el guion y la ilustración en `assets/readme/source/` del proyecto. Con eso, una acción semanal redibuja las escenas sin IA y las deja en tu propio repositorio, sin servicios externos. Créala desde la carpeta del kit:
+`--into` guarda el guion y la ilustración en `assets/readme/source/` del proyecto. Con eso, la GitHub Action [`Jrgil20/animated-readme-kit`](https://github.com/Jrgil20/animated-readme-kit/blob/main/action.yml) redibuja las escenas cada semana, sin IA ni servicios externos, y las deja en tu propio repositorio. Crea el workflow completo desde la carpeta del kit:
 
 ```bash
 python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.yml
+```
+
+Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
+
+```yaml
+- uses: Jrgil20/animated-readme-kit@229a956535fbb9bb76232ec1b54b97e13652fe4a
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.
