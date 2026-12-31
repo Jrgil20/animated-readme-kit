@@ -21,3 +21,28 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
+
+  # La acción de actualización, sobre un proyecto de ejemplo con historia propia.
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar el proyecto de ejemplo
+        run: |
+          mkdir -p demo/assets/readme/source && cd demo && git init -q
+          printf '# demo\n\nOrdena facturas en 3 pasos.\n' > README.md
+          cat > assets/readme/source/brief.json <<JSON
+          {"repo": "$GITHUB_REPOSITORY", "lang": "es", "accent": "blue", "motif": "orbita", "title": "Demo", "history": {}, "scenes": ["hero", "history"],
+           "tagline": {"text": "Ordena facturas en 3 pasos", "evidence": {"file": "README.md", "quote": "Ordena facturas en 3 pasos."}}}
+          JSON
+          git add .
+          for day in 01 02 03; do
+            GIT_AUTHOR_DATE="2026-01-${day}T12:00:00" GIT_COMMITTER_DATE="2026-01-${day}T12:00:00" git -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$day"
+          done
+      - uses: ./
+        with:
+          path: demo
+      - run: grep -q "3 commits" demo/assets/readme/history.svg && grep -q "animated-readme:start" demo/README.md

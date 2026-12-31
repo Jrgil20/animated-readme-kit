@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
+START, END = "<!-- animated-readme:start -->", "<!-- animated-readme:end -->"
+FOLDER = "assets/readme"
 TEST_FILE = re.compile(r"(\.test\.|\.spec\.|_test\.|(^|/)test_)")
 
 
@@ -45,6 +47,14 @@ def safe_file(root, relative):
     if not target.is_relative_to(root) or ".git" in target.relative_to(root).parts:
         return None
     return target if target.is_file() else None
+
+
+def without_block(readme):
+    """El README sin lo que insertó el kit: una escena no puede ser la prueba de sí misma."""
+    if START in readme and END in readme:
+        before, rest = readme.split(START, 1)
+        return before + rest.split(END, 1)[1]
+    return readme
 
 
 def _run(*args, **kwargs):
@@ -86,6 +96,13 @@ def inspect(slug, path, meta=None, languages=None):
     )
 
 
+def from_checkout(path):
+    """Los mismos hechos, a partir de la carpeta de trabajo de quien ejecuta el kit."""
+    path = Path(path).resolve()
+    slug = os.environ.get("GITHUB_REPOSITORY") or parse_slug(_run("git", "-C", str(path), "remote", "get-url", "origin"))
+    return inspect(slug, path, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))
+
+
 def collect(value, cache):
     slug = parse_slug(value)
     target = Path(cache) / slug.replace("/", "__")
@@ -93,5 +110,5 @@ def collect(value, cache):
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
-    _run("git", "clone", "--quiet", "--depth", "1", f"https://github.com/{slug}.git", str(target), env=env)
+    _run("git", "clone", "--quiet", "--filter=blob:none", f"https://github.com/{slug}.git", str(target), env=env)
     return inspect(slug, target, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))

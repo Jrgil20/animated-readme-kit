@@ -1,0 +1,24 @@
+name: Animated README
+description: Redibuja sin IA las escenas de un README que ya las tiene y comprueba que sigan siendo ciertas
+inputs:
+  path:
+    description: Carpeta del repositorio, descargado con su historia completa
+    default: .
+  token:
+    description: Token de lectura para consultar los lenguajes del repositorio
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        TARGET: ${{ inputs.path }}
+        KIT: ${{ github.action_path }}
+      run: |
+        pip install --quiet -r "$KIT/requirements.txt"
+        PYTHONPATH="$KIT" python -m readme_kit --refresh "$TARGET"

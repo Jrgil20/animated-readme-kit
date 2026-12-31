@@ -13,6 +13,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
+from .scenes import MOST_SCENES
 from .verify import Rejected, check_art, check_brief
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
@@ -75,6 +76,10 @@ def write_brief(repo, check):
     def parse(answer):
         brief = json.loads(between(answer, "{", "}"))
         check_brief(brief, repo)
+        if "history" in brief:
+            raise Rejected(["`history` solo la pide una persona: quítala"])
+        if len(brief.get("scenes", [])) > MOST_SCENES:
+            raise Rejected([f"`scenes` admite hasta {MOST_SCENES}: elige las que mejor expliquen el proyecto"])
         check(brief)
         return brief
 

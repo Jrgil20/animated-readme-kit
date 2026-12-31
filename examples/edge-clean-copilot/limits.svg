@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="178" viewBox="0 0 840 178" role="img" aria-label="Know before you use it: Not a production tool — It is a proof of concept · Slow by design — About 12 tokens/second on a CPU-only laptop · Small training set — 18 distinct prompts behind 138 training rows · One self-authored suite — No frontier model has been run on its 30 cases">
+<title>Know before you use it: Not a production tool — It is a proof of concept · Slow by design — About 12 tokens/second on a CPU-only laptop · Small training set — 18 distinct prompts behind 138 training rows · One self-authored suite — No frontier model has been run on its 30 cases</title>
+<style>
+svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}.rise{animation:rise .7s ease-out backwards}
+@keyframes ring{0%,100%{stroke-dashoffset:0}50%{stroke-dashoffset:12}}.ring{animation:ring 5s ease-in-out infinite}
+@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [stroke="#a78bfa"]{stroke:#6d3fd4}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<g class="ui">
+<rect x=".5" y=".5" width="839" height="177" rx="10" fill="#08090c" stroke="#232833"/>
+<text x="40" y="40" font-size="16" fill="#f2f5f9" font-weight="600">Know before you use it</text>
+<g class="rise" style="animation-delay:0.00s"><circle class="ring" cx="47.0" cy="75" r="5.5" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="9 3"/><text x="66" y="80" font-size="14" fill="#f2f5f9" font-weight="600">Not a production tool</text><text x="66" y="99" font-size="13" fill="#98a2b3">It is a proof of concept</text></g>
+<g class="rise" style="animation-delay:0.15s"><circle class="ring" cx="443.0" cy="75" r="5.5" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="9 3"/><text x="462" y="80" font-size="14" fill="#f2f5f9" font-weight="600">Slow by design</text><text x="462" y="99" font-size="13" fill="#98a2b3">About 12 tokens/second on a CPU-only laptop</text></g>
+<g class="rise" style="animation-delay:0.30s"><circle class="ring" cx="47.0" cy="128" r="5.5" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="9 3"/><text x="66" y="133" font-size="14" fill="#f2f5f9" font-weight="600">Small training set</text><text x="66" y="152" font-size="13" fill="#98a2b3">18 distinct prompts behind 138 training rows</text></g>
+<g class="rise" style="animation-delay:0.45s"><circle class="ring" cx="443.0" cy="128" r="5.5" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="9 3"/><text x="462" y="133" font-size="14" fill="#f2f5f9" font-weight="600">One self-authored suite</text><text x="462" y="152" font-size="13" fill="#98a2b3">No frontier model has been run on its 30 cases</text></g>
+</g>
+</svg>

@@ -15,9 +15,11 @@ from unittest import mock
 from PIL import Image
 
 from readme_kit import generate
+from readme_kit.__main__ import refresh
 from readme_kit.assemble import END, START, insert
 from readme_kit.collect import inspect, parse_slug, safe_file
-from readme_kit.scenes import render
+from readme_kit.history import REFRESH, buckets, commit_days
+from readme_kit.scenes import pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,6 +100,138 @@ class BriefTest(Case):
                 parse_slug(bad)
 
 
+class NewScenesTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.repo.readme = "# demo\n\n## 🚀 Inicio rápido\n\n## Uso\n\n## Uso\n\n```\n# comentario\n```\n\n[Web](https://demo.test/app)\n"
+        (self.path / "run.jsonl").write_text(json.dumps({"out": "let a = 1;\n  let b = 2;"}) + "\n", encoding="utf-8")
+        (self.path / "old.js").write_text("var a = 1\nvar b = 2\n", encoding="utf-8")
+        self.brief["code"] = {
+            "title": "De var a let", "evidence": cite("Ordena facturas"),
+            "before": {"label": "Antes", "file": "old.js", "code": "var a = 1\nvar b = 2", "mark": [1]},
+            "after": {"label": "Después", "file": "run.jsonl", "code": "let a = 1;\n  let b = 2;", "mark": [2]},
+        }
+        self.brief["limits"] = [{"title": "Respuesta vacía", "detail": "Obtiene 50", "evidence": cite("Una respuesta vacía obtiene 50.")}]
+        self.brief["links"] = [{"text": "Web", "url": "https://demo.test/app"}, {"text": "Inicio", "url": "#-inicio-rápido"}, {"text": "Uso", "url": "#uso-1"}]
+
+    def test_accepts_and_renders(self):
+        check_brief(self.brief, self.repo)
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        self.assertIn("code.svg", files)
+        self.assertNotIn("limits.svg", files)
+        files = render({**self.brief, "scenes": ["hero", "limits"]}, self.repo, ART)
+        self.assertIn("limits-mobile.svg", files)
+
+    def test_rejects_edited_code(self):
+        self.brief["code"]["after"]["code"] = "let a = 1;\nlet b = 2;"
+        self.rejects("no está tal cual", check_brief, self.brief, self.repo)
+
+    def test_rejects_links_outside_the_readme(self):
+        for url in ("https://evil.test", "http://demo.test/app", "javascript:alert(1)", "#comentario", "#nada"):
+            self.brief["links"] = [{"text": "x", "url": url}]
+            with self.subTest(url), self.assertRaises(Rejected):
+                check_brief(self.brief, self.repo)
+
+    def test_rejects_limit_without_source(self):
+        self.brief["limits"][0]["detail"] = "Obtiene 40"
+        self.rejects("el número 40", check_brief, self.brief, self.repo)
+
+    def test_links_are_escaped_and_wrap_the_hero(self):
+        out = insert(README, render(self.brief, self.repo, ART), [{"text": "<b>", "url": "https://demo.test/?a=1&b=2"}])
+        self.assertIn('<a href="https://demo.test/?a=1&amp;b=2">\n<picture>', out)
+        self.assertIn("&lt;b&gt;", out)
+
+    def test_light_theme_keeps_dark_fallback(self):
+        files = render(self.brief, self.repo, ART)
+        for name, svg in files.items():
+            with self.subTest(name):
+                self.assertIn('fill="#08090c"', svg)
+                self.assertIn("(prefers-color-scheme:light)", svg)
+
+
+class PickTest(Case):
+    def test_tour_only_when_readme_has_no_screenshots(self):
+        self.assertEqual(pick(self.brief, self.repo), ["hero", "metrics"])
+        self.repo.readme = "# demo\n"
+        self.assertEqual(pick(self.brief, self.repo), ["hero", "metrics", "tour"])
+
+    def test_only_one_demo(self):
+        full = {**self.brief, "flow": [1], "terminal": [1], "code": {"x": 1}, "limits": [1], "history": {}}
+        self.repo.readme = "# demo\n"
+        self.assertEqual(pick(full, self.repo), ["hero", "flow", "metrics", "code"])
+
+    def test_scenes_must_exist(self):
+        self.brief["scenes"] = ["hero", "terminal"]
+        self.rejects("pide terminal", check_brief, self.brief, self.repo)
+
+    def test_readme_follows_the_chosen_order(self):
+        self.brief["scenes"] = ["hero", "metrics", "tour"]
+        out = insert(README, render(self.brief, self.repo, ART))
+        self.assertLess(out.index("metrics.svg"), out.index("tour.svg"))
+
+
+class HistoryTest(Case):
+    def commit(self, day, message="x"):
+        stamp = f"{day}T12:00:00"
+        env = {**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}
+        subprocess.run(["git", "-C", str(self.path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message], check=True, env=env)
+
+    def test_counts_come_from_git(self):
+        for day in ("2026-01-02", "2026-01-02", "2026-01-05"):
+            self.commit(day)
+        self.commit("2026-01-09", REFRESH)
+        self.assertEqual(len(commit_days(self.path)), 4)
+        self.brief["history"] = {}
+        self.assertNotIn("history.svg", render(self.brief, self.repo, ART))
+        self.brief["scenes"] = ["hero", "history"]
+        check_brief(self.brief, self.repo)
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        self.assertIn("4 commits · 3 días con actividad", files["history.svg"])
+
+    def test_long_histories_are_grouped(self):
+        from datetime import date, timedelta
+
+        unit, bars = buckets([date(2025, 1, 1) + timedelta(days=i) for i in range(365)])
+        self.assertEqual((unit, len(bars), sum(n for _, n in bars)), ("month", 12, 365))
+
+    def test_ai_cannot_write_the_figures(self):
+        self.brief["history"] = {"title": "9000 commits"}
+        self.rejects("no lleva cifras", check_brief, self.brief, self.repo)
+
+
+class RefreshTest(Case):
+    def setUp(self):
+        super().setUp()
+        source = self.path / "assets/readme/source"
+        source.mkdir(parents=True)
+        (source / "brief.json").write_text(json.dumps(BRIEF), encoding="utf-8")
+        (source / "art.svg").write_text(ART, encoding="utf-8")
+        for patch in (mock.patch("readme_kit.collect.api", side_effect=lambda path: {"Python": 1} if path.endswith("languages") else {}), mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "acme/demo"}), contextlib.redirect_stdout(io.StringIO())):
+            patch.__enter__()
+            self.addCleanup(patch.__exit__, None, None, None)
+
+    def test_refresh_is_stable(self):
+        refresh(self.path)
+        first = (self.path / "README.md").read_text(encoding="utf-8")
+        refresh(self.path)
+        self.assertEqual(first, (self.path / "README.md").read_text(encoding="utf-8"))
+        self.assertIn(START, first)
+
+    def test_refresh_fails_when_the_readme_no_longer_says_it(self):
+        refresh(self.path)
+        readme = self.path / "README.md"
+        # El texto sigue en el bloque del kit, pero el proyecto ya no lo afirma.
+        readme.write_text(readme.read_text(encoding="utf-8").replace("Ordena facturas en 3 pasos.\n", "Ordena recibos.\n"), encoding="utf-8")
+        with self.assertRaises(Rejected):
+            refresh(self.path)
+
+    def test_generated_files_are_not_evidence(self):
+        self.brief["tagline"]["evidence"] = {"file": "assets/readme/source/brief.json", "quote": "Ordena facturas en 3 pasos"}
+        self.rejects("no sirve como fuente", check_brief, self.brief, self.repo)
+
+
 class ArtTest(Case):
     def test_accepts_clean_art(self):
         check_art(ART)
@@ -115,6 +249,7 @@ class ArtTest(Case):
             ART.replace("art-a", "hero"),
             ART.replace("<style>", "<style>*{opacity:0}"),
             ART.replace("infinite", ""),
+            ART.replace("</svg>", '<circle r="4"><animate attributeName="r" values="1;4" dur="3s" repeatCount="indefinite"/></circle></svg>'),
             '<!DOCTYPE svg [<!ENTITY a "b">]>' + ART,
             ART.replace("</svg>", ""),
         ):
@@ -126,7 +261,7 @@ class RenderTest(Case):
     def test_scenes_are_valid_and_have_mobile_version(self):
         files = render(self.brief, self.repo, ART)
         check_files(files)
-        self.assertEqual(set(files), {f"{n}{s}.svg" for n in ("hero", "tour", "metrics") for s in ("", "-mobile")})
+        self.assertEqual(set(files), {f"{n}{s}.svg" for n in ("hero", "metrics") for s in ("", "-mobile")})
         self.assertIn("10.900", files["metrics.svg"].split("<title>")[0])
         # Una regla `text{}` anularía la letra monoespaciada puesta como atributo.
         self.assertNotIn("text{font-family", files["hero.svg"])

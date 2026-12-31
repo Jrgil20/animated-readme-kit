@@ -12,19 +12,26 @@ from html import escape
 
 from PIL import Image
 
-from .collect import safe_file
+from .collect import safe_file, without_block
+from .history import UNITS, buckets, commit_days, name
 
 BG, INK, MUTED, DIM, LINE = "#08090c", "#f2f5f9", "#98a2b3", "#7d8696", "#232833"
 PALETTE = {"blue": "#4c8dff", "cyan": "#22d3ee", "violet": "#a78bfa", "amber": "#f0a44b", "green": "#3ecf8e"}
 SANS = "'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif"
 MONO = "Consolas,'DejaVu Sans Mono',Menlo,monospace"
 WIDE, NARROW = 840, 420
+# Tema claro: cada color oscuro tiene su pareja, con contraste para texto sobre blanco.
+LIGHT = {
+    BG: "#ffffff", INK: "#1f2328", MUTED: "#59636e", DIM: "#656d76", LINE: "#d1d9e0", "#0f1218": "#f6f8fa", "#141926": "#eef3fb",
+    "#151922": "#e6eaef", "#475063": "#8c959f", "#5b6579": "#aab2bd", "#3a4252": "#c3cad3", "#fff": "#1f2328",
+    "#4c8dff": "#1f5fd6", "#22d3ee": "#0e7490", "#a78bfa": "#6d3fd4", "#f0a44b": "#9a5200", "#3ecf8e": "#0f7a4c", "#ff7b72": "#cf222e",
+}
 LANGUAGE_COLORS = {
     "TypeScript": "#3178c6", "Python": "#3572a5", "JavaScript": "#f1e05a", "Shell": "#89e051", "Go": "#00add8",
     "Rust": "#dea584", "Java": "#b07219", "C": "#8a8a8a", "C++": "#f34b7d", "C#": "#178600", "CSS": "#663399",
     "HTML": "#e34c26", "Jupyter Notebook": "#da5b0b", "Solidity": "#aa6746", "Astro": "#ff5a03", "Dockerfile": "#384d54",
 }
-WORDS = {"es": {"other": "Otros"}, "en": {"other": "Other"}}
+WORDS = {"es": {"other": "Otros", "limits": "Lo que conviene saber antes", "history": "Así se construyó"}, "en": {"other": "Other", "limits": "Know before you use it", "history": "How it was built"}}
 
 
 # ------------------------------- TEXTO --------------------------------
@@ -76,12 +83,30 @@ def label(x, y, text, size=15, fill=INK, cls="", anchor="", weight="", mono=Fals
     return f'<text x="{x:g}" y="{y:g}" font-size="{size:g}" fill="{fill}"{extra}>{escape(text)}</text>'
 
 
-def document(w, h, title, style, body):
+def light(style, body):
+    """Reglas para `prefers-color-scheme: light`. Los atributos oscuros quedan como respaldo si el visor no las entiende."""
+    rules = [
+        f'.ui [{kind}="{dark}"]{{{kind}:{pale}}}'
+        for dark, pale in LIGHT.items()
+        for kind in ("fill", "stroke")
+        if f'{kind}="{dark}"' in body
+    ]
+    # Los colores escritos en el CSS de la escena, incluidos los de @keyframes, se repiten ya traducidos.
+    blocks = re.findall(r"(?:@keyframes [\w-]+\{(?:[^{}]*\{[^{}]*\})*\}|\.[\w-]+\{[^{}]*\})", style)
+    for block in blocks:
+        if any(dark in block for dark in LIGHT):
+            rules.append(re.sub(r"#[0-9a-f]{3,6}\b", lambda found: LIGHT.get(found[0], found[0]), block))
+    return "@media (prefers-color-scheme:light){" + "".join(rules) + "}\n" if rules else ""
+
+
+def document(w, h, title, style, body, picture="", themed=True):
+    """`picture` es la ilustración de la IA: trae sus propios colores y no se traduce."""
+    body = f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1:g}" rx="10" fill="{BG}" stroke="{LINE}"/>\n{body}'
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h:g}" viewBox="0 0 {w} {h:g}" role="img" aria-label="{escape(title)}">\n'
-        f"<title>{escape(title)}</title>\n<style>\nsvg{{font-family:{SANS}}}\n{style}\n"
+        f"<title>{escape(title)}</title>\n<style>\nsvg{{font-family:{SANS}}}\n{style}\n{light(style, body) if themed else ''}"
         "@media (prefers-reduced-motion:reduce){*{animation:none!important}}\n</style>\n"
-        f'<rect width="{w}" height="{h:g}" rx="10" fill="{BG}"/>\n{body}\n</svg>\n'
+        f'<g class="ui">\n{body}\n</g>\n{picture}</svg>\n'
     )
 
 
@@ -218,11 +243,12 @@ def hero(brief, repo, narrow=False, art=None):
         f"@keyframes grow{{from{{transform:scaleX(0)}}}}.grow{{transform-origin:{pad}px 0;animation:grow 1.4s .5s ease-out backwards}}" + motif_style
     )
     title = f"{brief['title']}: {brief['tagline']['text']}"
-    return document(w, h, title, style, motif + "\n" + "\n".join(body) + "\n" + bars)
+    behind = "" if art else motif + "\n"
+    return document(w, h, title, style, behind + "\n".join(body) + "\n" + bars, picture=picture)
 
 
 def flow(brief, repo, narrow=False):
-    """Un punto recorre los pasos y cada caja se enciende cuando llega."""
+    """La línea avanza y las cajas se encienden en orden."""
     steps, accent = brief["flow"], PALETTE[brief["accent"]]
     n, seconds = len(steps), len(steps) * 1.6 + 1.2
     body, style = [], [RISE]
@@ -346,7 +372,7 @@ def terminal(brief, repo, narrow=False):
         style.append(f"@keyframes t{i}{{0%{{transform:translateX(0);opacity:1}}{start:.2f}%{{transform:translateX(0);opacity:1;animation-timing-function:steps({len(line['text'])})}}{stop:.2f}%{{transform:translateX({text_w:.1f}px);opacity:1}}{stop + .01:.2f}%,100%{{transform:translateX({text_w:.1f}px);opacity:0}}}}.t{i}{{opacity:0;animation:t{i} {seconds:.1f}s infinite}}")
         body.append(f'<text y="{y}" font-size="{size:.1f}" fill="{INK}" font-family="{MONO}">{chars}</text><g class="t{i}"><rect x="{x:.1f}" y="{y - size:.1f}" width="{text_w:.1f}" height="{size * 1.4:.1f}" fill="{BG}"/><rect x="{x + 2:.1f}" y="{y - size * .85:.1f}" width="{advance * .8:.1f}" height="{size * 1.05:.1f}" fill="{accent}"/></g>')
         clock += len(line["text"]) * 0.035 + 0.5
-    return document(w, h, "Terminal: " + " ; ".join(line["text"] for line in lines), "\n".join(style), "\n".join(body))
+    return document(w, h, "Terminal: " + " ; ".join(line["text"] for line in lines), "\n".join(style), "\n".join(body), themed=False)
 
 
 def embed(path, size):
@@ -397,17 +423,201 @@ def tour(brief, repo, narrow=False):
     return document(w, h, " · ".join(shot["caption"] for shot in shots), "\n".join(style), "\n".join(body))
 
 
-SCENES = {"hero": hero, "tour": tour, "terminal": terminal, "flow": flow, "metrics": metrics}
+def code(brief, repo, narrow=False):
+    """Código real antes y después: aparece lo viejo, se marca lo que estorba y entra lo nuevo."""
+    item, accent = brief["code"], PALETTE[brief["accent"]]
+    w, pad = (NARROW, 22) if narrow else (WIDE, 30)
+    size = 10.5 if narrow else 12.5
+    line_h, advance = size * 1.62, size * 0.62
+    columns = int((w - 2 * pad - 26) / advance)
+    style = [
+        "@keyframes in{0%{opacity:0;transform:translateX(-8px)}4%,100%{opacity:1;transform:none}}.in{animation:in 12s ease-out infinite backwards}",
+        "@keyframes mark{0%,8%{opacity:0}14%,100%{opacity:1}}.mark{animation:mark 12s ease-out infinite backwards}",
+    ]
+    body, y = [], 14.0
+    for row in wrap(item["title"], 16, w - 2 * pad, 2, bold=True):
+        y += 24
+        body.append(label(pad, y, row, 16, INK, weight="600"))
+    order = 0
+    for side, sign, color in (("before", "−", "#ff7b72"), ("after", "+", accent)):
+        block = item[side]
+        y += 30
+        body.append(label(pad, y, block["label"], 12, color if side == "after" else MUTED, weight="600"))
+        y += 10
+        top, rows = y, []
+        for number_, line in enumerate(block["code"].split("\n"), 1):
+            indent = len(line) - len(line.lstrip())
+            rest, first = line.rstrip(), True
+            while True:
+                cut = rest[:columns]
+                if len(rest) > columns:
+                    at = max(cut.rfind(" ", indent + 6), cut.rfind("(", indent + 6) + 1, cut.rfind(".", indent + 6))
+                    cut = rest[:at] if at > indent else cut
+                rows.append((number_, cut, first))
+                rest = rest[len(cut):].lstrip()
+                if not rest:
+                    break
+                rest, first = " " * (indent + 4) + rest, False
+        height = len(rows) * line_h + 18
+        panel = [f'<rect x="{pad}" y="{top:g}" width="{w - 2 * pad}" height="{height:.1f}" rx="7" fill="#0f1218" stroke="{LINE}"/>']
+        for i, (number_, text, first) in enumerate(rows):
+            base = top + 9 + (i + 0.72) * line_h
+            delay = (0.12 * order) if side == "before" else 2.6 + 0.18 * i
+            if number_ in block.get("mark", []):
+                panel.append(f'<rect class="mark" style="animation-delay:{0 if side == "before" else delay:.2f}s" x="{pad + 1}" y="{base - line_h * 0.72:.1f}" width="{w - 2 * pad - 2}" height="{line_h:.1f}" fill="{color}" fill-opacity=".14"/>')
+                if first:
+                    panel.append(label(pad + 9, round(base, 1), sign, size, color, mono=True))
+            # xml:space no hace falta: la sangría se convierte en posición.
+            left = len(text) - len(text.lstrip())
+            if text.strip():
+                panel.append(f'<g class="in" style="animation-delay:{delay:.2f}s">{label(round(pad + 24 + left * advance, 1), round(base, 1), text.strip(), size, INK, mono=True)}</g>')
+            order += 1
+        body += panel
+        y = top + height
+    y += 4
+    for row in wrap(item["note"], 12, w - 2 * pad, 4) if item.get("note") else []:
+        y += 18
+        body.append(label(pad, y, row, 12, DIM))
+    spoken = f"{item['title']}. {item['before']['label']} → {item['after']['label']}" + (f". {item['note']}" if item.get("note") else "")
+    return document(w, math.ceil(y + 20), spoken, "\n".join(style), "\n".join(body))
+
+
+def limits(brief, repo, narrow=False):
+    """Lo que el proyecto dice que no hace, o no hace todavía."""
+    accent = PALETTE[brief["accent"]]
+    w, pad = (NARROW, 24) if narrow else (WIDE, 40)
+    columns, gap = (1, 0) if narrow else (2, 32)
+    cell = (w - 2 * pad - gap) / columns
+    body = [label(pad, 40, WORDS[brief["lang"]]["limits"], 16, INK, weight="600")]
+    style = [RISE, "@keyframes ring{0%,100%{stroke-dashoffset:0}50%{stroke-dashoffset:12}}.ring{animation:ring 5s ease-in-out infinite}"]
+    y, tallest = 66.0, 0
+    for i, item in enumerate(brief["limits"]):
+        if i % columns == 0 and i:
+            y += tallest + 18
+            tallest = 0
+        x = pad + (i % columns) * (cell + gap)
+        title = wrap(item["title"], 14, cell - 28, 2, bold=True)
+        detail = wrap(item["detail"], 13, cell - 28, 3) if item.get("detail") else []
+        part = [f'<circle class="ring" cx="{x + 7:.1f}" cy="{y + 9:g}" r="5.5" fill="none" stroke="{accent}" stroke-width="1.8" stroke-dasharray="9 3"/>']
+        part += [label(x + 26, y + 14 + j * 18, row, 14, INK, weight="600") for j, row in enumerate(title)]
+        below = y + 14 + len(title) * 18
+        part += [label(x + 26, below + 1 + j * 17, row, 13, MUTED) for j, row in enumerate(detail)]
+        tallest = max(tallest, len(title) * 18 + len(detail) * 17)
+        body.append(f'<g class="rise" style="animation-delay:{i * 0.15:.2f}s">' + "".join(part) + "</g>")
+    spoken = f"{WORDS[brief['lang']]['limits']}: " + " · ".join(" — ".join(filter(None, (item["title"], item.get("detail")))) for item in brief["limits"])
+    return document(w, math.ceil(y + tallest + 24), spoken, "\n".join(style), "\n".join(body))
+
+
+def history(brief, repo, narrow=False):
+    """Cada torre es un periodo con commits, a escala desde cero. Una bola las recorre en orden."""
+    lang, accent = brief["lang"], PALETTE[brief["accent"]]
+    unit, bars = buckets(commit_days(repo.path))
+    if len(bars) < 3:
+        raise ValueError("`history` necesita commits en 3 días distintos o más; quítala del guion")
+    w, pad = (NARROW, 24) if narrow else (WIDE, 40)
+    total, peak = sum(n for _, n in bars), max(range(len(bars)), key=lambda i: bars[i][1])
+    words = UNITS[lang]
+    span = f"{name(bars[0][0], lang, True)} – {name(bars[-1][0], lang, True)}"
+    summary = f"{number(total, lang)} commits · {len(bars)} {words[unit][len(bars) != 1]} {words['with']}".strip()
+    title = brief["history"].get("title") or WORDS[lang]["history"]
+    body, y = [], 16.0
+    for row in wrap(title, 16, w - 2 * pad, 2, bold=True):
+        y += 24
+        body.append(label(pad, y, row, 16, INK, weight="600"))
+    for row in ([summary, span] if narrow else [f"{summary} · {span}"]):
+        y += 20
+        body.append(label(pad, y, row, 13, MUTED))
+    step = min(92 if not narrow else 62, (w - 2 * pad) / len(bars))
+    half = min(step * 0.46, 34)
+    deep, tall = half * 0.5, 120 if narrow else 150
+    ground = y + 40 + deep + tall
+    left = (w - step * len(bars)) / 2 + step / 2
+    n, hop = len(bars), 0.62
+    seconds = n * hop + 4
+    style = [
+        "@keyframes up{0%{transform:translateY(var(--h))}7%,100%{transform:none}}.up{animation:up "
+        f"{seconds:.2f}s cubic-bezier(.2,.8,.3,1) infinite backwards}}"
+    ]
+    # El suelo es una losa con la misma perspectiva que las torres.
+    x0, x1 = left - half - 8, left + (n - 1) * step + half + 8
+    body.append(f'<path d="M{x0:.1f} {ground:.1f}L{x0 + deep * 2:.1f} {ground - deep - 5:.1f}H{x1 - deep * 2:.1f}L{x1:.1f} {ground:.1f}L{x1 - deep * 2:.1f} {ground + deep + 5:.1f}H{x0 + deep * 2:.1f}Z" fill="#0f1218" stroke="{LINE}"/>')
+    tops = []
+    for i, (key, count) in enumerate(bars):
+        x, height = left + i * step, max(3.0, tall * count / bars[peak][1])
+        top = ground - height
+        tops.append((x, top))
+        color = accent if i == peak else "#5b6579"
+        clip = f"M{x - half:.1f} {top - deep - 60:.1f}H{x + half:.1f}V{ground:.1f}L{x:.1f} {ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z"
+        body.append(
+            f'<clipPath id="k{i}"><path d="{clip}"/></clipPath><g clip-path="url(#k{i})"><g class="up" style="--h:{height + 2 * deep:.1f}px;animation-delay:{i * hop:.2f}s">'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z" fill="{color}"/>'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z" fill="#000" fill-opacity=".28"/>'
+            f'<path d="M{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x + half:.1f} {ground:.1f}Z" fill="{color}"/>'
+            f'<path d="M{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x + half:.1f} {ground:.1f}Z" fill="#000" fill-opacity=".5"/>'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top - deep:.1f}L{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}Z" fill="{color}"/></g></g>'
+        )
+    # La bola: x avanza a ritmo constante e y sube y cae, con posición base en la última torre.
+    end_x, end_y = tops[-1]
+    across, bounce = [], []
+    for i, (x, top) in enumerate(tops):
+        at = 100 * (i * hop + 0.42) / seconds
+        rest = at + 100 * 0.1 / seconds
+        across.append(f"{at:.2f}%,{rest:.2f}%{{transform:translateX({x - end_x:.1f}px)}}")
+        bounce.append(f"{at:.2f}%,{rest:.2f}%{{transform:translateY({top - end_y:.1f}px);animation-timing-function:cubic-bezier(.2,.7,.5,1)}}")
+        if i + 1 < n:
+            middle = rest + 100 * (hop - 0.1) / 2 / seconds
+            bounce.append(f"{middle:.2f}%{{transform:translateY({min(top, tops[i + 1][1]) - end_y - 18:.1f}px);animation-timing-function:cubic-bezier(.5,0,.8,.3)}}")
+    first_x, first_y = tops[0]
+    style.append(f"@keyframes across{{0%{{transform:translateX({first_x - end_x:.1f}px)}}{''.join(across)}100%{{transform:none}}}}.across{{animation:across {seconds:.2f}s linear infinite}}")
+    style.append(f"@keyframes bounce{{0%{{transform:translateY({first_y - end_y - 60:.1f}px);animation-timing-function:ease-in}}{''.join(bounce)}100%{{transform:none}}}}.bounce{{animation:bounce {seconds:.2f}s infinite}}")
+    style.append(f"@keyframes seen{{0%{{opacity:0}}3%,97%{{opacity:1}}100%{{opacity:0}}}}.seen{{animation:seen {seconds:.2f}s linear infinite}}")
+    radius = 5 if narrow else 7
+    body.append(f'<g class="seen"><g class="across"><g class="bounce"><circle cx="{end_x:.1f}" cy="{end_y - radius:.1f}" r="{radius}" fill="{INK}"/></g></g></g>')
+    peak_x, peak_top = tops[peak]
+    shown = f"{number(bars[peak][1], lang)} commits"
+    body.append(label(round(min(max(peak_x, pad + width(shown, 13, True) / 2), w - pad - width(shown, 13, True) / 2), 1), round(peak_top - deep - 10, 1), shown, 13, accent, anchor="middle", weight="700"))
+    # Solo tres fechas: principio, pico y final.
+    size, foot, drawn = 11, ground + deep + 26, []
+    for i in (peak, 0, n - 1):
+        text = name(bars[i][0], lang)
+        x, room = tops[i][0], width(text, size) / 2 + 5
+        if all(abs(x - other) > room + space for other, space in drawn) and pad / 2 < x - room and x + room < w - pad / 2:
+            drawn.append((x, room))
+            body.append(label(round(x, 1), round(foot, 1), text, size, accent if i == peak else DIM, anchor="middle"))
+    spoken = f"{title}: {summary}, {span}. {name(bars[peak][0], lang, True)}: {shown}"
+    return document(w, math.ceil(foot + 20), spoken, "\n".join(style), "\n".join(body))
+
+
+SCENES = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "history": history, "limits": limits}
+
+
+MOST_SCENES = 4
+
+
+def available(brief):
+    return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+
+
+def pick(brief, repo):
+    """Qué escenas van al README: portada, flujo, cifras y una sola demostración. El resto se pide a mano."""
+    ready = available(brief)
+    if brief.get("scenes"):
+        return brief["scenes"]
+    chosen = [name for name in ("hero", "flow", "metrics") if name in ready]
+    readme = without_block(repo.readme)
+    # Si el README ya enseña esas capturas, repetirlas en movimiento no aporta.
+    repeated = any(shot["image"] in readme for shot in brief.get("tour", []))
+    demo = next((name for name in ("code", "terminal", "tour") if name in ready and not (name == "tour" and repeated)), None)
+    return chosen + [demo] if demo else chosen
 
 
 def render(brief, repo, art=None):
-    """Devuelve {archivo: svg}. Cada escena sale en ancho de escritorio y de teléfono."""
+    """Devuelve {archivo: svg}, en el orden en que irán en el README, en ancho de escritorio y de teléfono."""
     files = {}
-    for name, scene in SCENES.items():
-        if name == "hero" or brief.get(name):
-            extra = {"art": art} if name == "hero" else {}
-            files[f"{name}.svg"] = scene(brief, repo, **extra)
-            files[f"{name}-mobile.svg"] = scene(brief, repo, narrow=True, **extra)
+    for name in pick(brief, repo):
+        extra = {"art": art} if name == "hero" else {}
+        files[f"{name}.svg"] = SCENES[name](brief, repo, **extra)
+        files[f"{name}-mobile.svg"] = SCENES[name](brief, repo, narrow=True, **extra)
     return files
 
 
