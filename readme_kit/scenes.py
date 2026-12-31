@@ -85,7 +85,7 @@ def headline(text, size, limit, floor=20):
     """(tamaño, líneas) de un nombre. Si no cabe en una línea, se parte tras un espacio o un guion; nunca se recorta."""
     if width(text, floor, True) <= limit:
         return fit(text, size, limit, bold=True, floor=floor), [text]
-    for lines, size in [(lines, size) for lines in (2, 3) for size in range(min(size, 30), floor - 1, -1)]:
+    for lines, size in [(lines, n) for lines in (2, 3) for n in range(min(size, 30), floor - 1, -1)]:
         rows = [""]
         for part in re.findall(r"[^\s\-_.]+[\s\-_.]*|[\s\-_.]+", text):
             # Un trozo sin guiones más ancho que la línea se parte por letras.
