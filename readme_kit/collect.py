@@ -180,7 +180,7 @@ def inspect(slug, path, meta=None, languages=None):
         description=meta.get("description") or "",
         homepage=meta.get("homepage") or "",
         languages=languages or {},
-        readme=raw.replace("\r\n", "\n"),
+        readme=raw.removeprefix("\ufeff").replace("\r\n", "\n"),
         readme_name=name or "README.md",
         raw=raw,
     )

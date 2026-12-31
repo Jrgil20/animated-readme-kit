@@ -538,6 +538,17 @@ class SceneTest(Case):
 
 
 class CommandTest(Case):
+    def test_a_draft_over_a_readme_with_signature_can_be_refreshed(self):
+        readme = self.path / "README.md"
+        readme.write_bytes("\ufeffOrganiza documentos de toda la familia en carpetas.\r\n".encode())
+        with mock.patch("readme_kit.collect.api", return_value={}), mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "acme/demo"}), contextlib.redirect_stdout(io.StringIO()):
+            main(["acme/demo", "--into", str(self.path), "--no-ai", "--briefs", str(self.path.parent / "guiones")])
+            first = readme.read_bytes()
+            refresh(self.path)
+            refresh(self.path)
+        self.assertEqual(readme.read_bytes(), first)
+        self.assertTrue(first.startswith("\ufeff".encode()))
+
     def test_redo_keeps_the_old_pair_if_the_drawing_fails(self):
         folder = self.path.parent / "guiones"
         folder.mkdir()
