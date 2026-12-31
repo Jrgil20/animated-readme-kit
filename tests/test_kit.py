@@ -23,6 +23,7 @@ from readme_kit.brief import SCENES, available, draft, images, shown_images
 from readme_kit.collect import inspect, parse_slug, safe_file, without_block
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
+from readme_kit.place import places
 from readme_kit.scenes import RENDER, aria, pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
@@ -283,6 +284,62 @@ class PickTest(Case):
         self.brief["scenes"] = ["hero", "metrics", "tour"]
         out = insert(README, render(self.brief, self.repo, ART))
         self.assertLess(out.index("metrics.svg"), out.index("tour.svg"))
+
+
+LONG = README + "\n## 🚀 Uso\n\nInstala y corre.\n\n```md\n## Uso falso\n```\n\n### Resultados\nTardaba 900 y ahora tarda 300.\n\n<!--\n## Oculta\n-->\n\n## Fin\n"
+
+
+class PlaceTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.repo.readme = LONG
+        (self.path / "README.md").write_text(LONG, encoding="utf-8")
+        self.brief["metrics"] = [{"label": "Tiempo", "before": {"label": "Antes", "value": 900}, "after": {"label": "Ahora", "value": 300}, "evidence": cite("Tardaba 900 y ahora tarda 300.")}]
+        self.brief["scenes"] = ["hero", "metrics", "tour"]
+
+    def put(self, readme=LONG):
+        check_brief(self.brief, self.repo)
+        return insert(readme, render(self.brief, self.repo, ART), (), places(self.brief, self.repo, self.brief["scenes"]))
+
+    def order(self, text, *marks):
+        spots = [text.index(mark) for mark in marks]
+        self.assertEqual(spots, sorted(spots))
+
+    def test_scene_goes_to_the_section_it_quotes(self):
+        out = self.put()
+        self.order(out, "hero.svg", "tour.svg", "## 🚀 Uso", "### Resultados", "metrics.svg", "Tardaba 900", "## Fin")
+        self.assertEqual(self.put(out), out)
+        self.assertEqual(without_block(out).split(), LONG.split())
+
+    def test_brief_decides_the_section(self):
+        self.brief["places"] = {"metrics": "🚀 Uso", "tour": "🚀 Uso"}
+        out = self.put(self.put())
+        self.order(out, "hero.svg", "## 🚀 Uso", "metrics.svg", "tour.svg", "Instala y corre", "### Resultados")
+        self.assertEqual(out.count("metrics.svg"), 1)
+        self.brief["places"] = {"metrics": "hero"}
+        self.order(self.put(out), "hero.svg", "metrics.svg", "tour.svg", "## 🚀 Uso")
+
+    def test_old_single_block_is_spread(self):
+        old = insert(LONG, render(self.brief, self.repo, ART))
+        self.assertEqual(self.put(old), self.put())
+
+    def test_windows_endings_and_last_section(self):
+        self.brief["places"] = {"metrics": "Fin"}
+        out = self.put(LONG.replace("\n", "\r\n"))
+        self.assertEqual(out.count("\n"), out.count("\r\n"))
+        self.assertEqual(self.put(out), out)
+        self.assertEqual(out.replace("\r\n", "\n"), self.put())
+
+    def test_section_must_exist_once(self):
+        for title in ("Uso falso", "Oculta", "demo", "No está"):
+            self.brief["places"] = {"metrics": title}
+            with self.subTest(title):
+                self.rejects("no tiene esa sección", check_brief, self.brief, self.repo)
+        self.brief["places"] = {"metrics": "Fin"}
+        self.repo.readme += "\n## Fin\n"
+        self.rejects("varias secciones", check_brief, self.brief, self.repo)
+        self.brief["places"] = {"hero": "Fin"}
+        self.rejects("sin `hero`", check_brief, self.brief, self.repo)
 
 
 class HistoryTest(Case):
