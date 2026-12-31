@@ -1,6 +1,6 @@
 # Animated README Kit — NodoSapien
 
-Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, recorrido por las capturas, terminal, flujo y cifras.
+Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, capturas, código antes y después, terminal, flujo, cifras y límites. Se adapta al tema claro u oscuro y al teléfono.
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
@@ -20,11 +20,30 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 
 ![Portada animada de Edge Clean Copilot](./examples/edge-clean-copilot/hero.svg)
 
+![Código antes y después en Edge Clean Copilot](./examples/edge-clean-copilot/code.svg)
+
 ![Terminal de Edge Clean Copilot](./examples/edge-clean-copilot/terminal.svg)
 
 ![Flujo de Edge Clean Copilot](./examples/edge-clean-copilot/flow.svg)
 
 ![Cifras de Edge Clean Copilot](./examples/edge-clean-copilot/metrics.svg)
+
+![Límites de Edge Clean Copilot](./examples/edge-clean-copilot/limits.svg)
+
+## Escenas
+
+La IA elige las que aporten; solo la portada es fija.
+
+| Escena | Muestra | Exige |
+|---|---|---|
+| `hero` | Nombre, qué hace, lenguajes e ilustración | Cita |
+| `links` | Enlaces bajo la portada, en Markdown | Que el destino esté en el README |
+| `tour` | Capturas que pasan solas | Imágenes del repositorio |
+| `code` | Un fragmento antes y después | Que ambos existan tal cual en el repositorio |
+| `terminal` | Comandos que se escriben | Cita |
+| `flow` | De 3 a 5 pasos | Cita por paso |
+| `metrics` | Barras a escala y cifras | Que cada número esté en su cita |
+| `limits` | Lo que el proyecto admite que no hace | Cita por límite |
 
 ## Cómo funciona
 
@@ -71,7 +90,7 @@ El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a corr
 
 ## Límites
 
-- GitHub muestra los SVG como imágenes: no hay clics, enlaces ni JavaScript dentro de ellos.
+- GitHub muestra los SVG como imágenes: no hay clics, enlaces ni JavaScript dentro de ellos. Por eso los enlaces van debajo de la portada.
 - El control de citas prueba que la frase existe y que la cifra está en ella. No prueba que el resumen sea fiel ni que el README diga la verdad: revísalo.
 - Las escenas usan las fuentes de cada equipo, así que el texto varía un poco entre sistemas.
 - Quien tenga activada la reducción de movimiento ve la versión fija.
@@ -82,6 +101,10 @@ El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a corr
 ```bash
 python -m unittest discover -s tests
 ```
+
+## Referencias
+
+Varias ideas vienen de proyectos de [awesome-readme](https://github.com/matiassingers/awesome-readme). [`REFERENCIAS.md`](REFERENCIAS.md) dice qué se tomó de cada uno y qué se descartó.
 
 ## Licencia
 

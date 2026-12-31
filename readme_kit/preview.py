@@ -36,9 +36,14 @@ def page(svg, name, seconds):
         f"document.querySelectorAll('svg').forEach(s=>{{if(!s.ownerSVGElement){{s.pauseAnimations();s.setCurrentTime({seconds})}}}});"
     )
     return (
-        "<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff}svg{display:block}</style>"
+        "<!doctype html><meta charset=utf-8><style>body{margin:0;background:#0d1117}svg{display:block}</style>"
         f"{isolate(svg, name)}<script>{freeze}{MEASURE}document.body.dataset.bad=JSON.stringify(bad)</script>"
     )
+
+
+def as_theme(svg, theme):
+    """Fuerza un tema sin depender del que tenga el equipo."""
+    return svg.replace("(prefers-color-scheme:light)", "all" if theme == "light" else "not all")
 
 
 def chrome(binary, source, *extra):
@@ -55,11 +60,12 @@ def preview(files, folder, moments=(0.6, 3, 6.5)):
         for name, svg in files.items():
             w, h = (round(float(v)) for v in re.search(r'viewBox="0 0 (\S+) ([^"]+)"', svg).groups())
             stem = name.removesuffix(".svg")
-            for moment in moments:
-                source.write_text(page(svg, stem, moment), encoding="utf-8")
-                target = folder / f"{stem}-{moment:g}s.png"
+            for moment, theme in [*((moment, "dark") for moment in moments), (moments[-1], "light")]:
+                source.write_text(page(as_theme(svg, theme), stem, moment), encoding="utf-8")
+                target = folder / f"{stem}-{'light' if theme == 'light' else f'{moment:g}s'}.png"
                 chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--force-device-scale-factor=2", f"--screenshot={target}")
                 shots.append(target)
+            source.write_text(page(svg, stem, moments[-1]), encoding="utf-8")
             dom = chrome(binary, source, f"--window-size={max(w, 500)},{h}", "--dump-dom")
             found = re.search(r'data-bad="([^"]*)"', dom)
             if not found:

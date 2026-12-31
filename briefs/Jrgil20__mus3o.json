@@ -116,5 +116,23 @@
         "quote": "**5 museos listos** que se abren al instante, sin IA ni costo por usuario"
       }
     }
+  ],
+  "links": [
+    {
+      "text": "Probar en vivo",
+      "url": "https://mus3o.onrender.com/"
+    },
+    {
+      "text": "Inicio rápido",
+      "url": "#-inicio-rápido"
+    },
+    {
+      "text": "Demos",
+      "url": "#-demos-rápidas-parámetros-de-url"
+    },
+    {
+      "text": "Documentación",
+      "url": "#-documentación-técnica"
+    }
   ]
 }

@@ -98,6 +98,53 @@ class BriefTest(Case):
                 parse_slug(bad)
 
 
+class NewScenesTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.repo.readme = "# demo\n\n## 🚀 Inicio rápido\n\n## Uso\n\n## Uso\n\n```\n# comentario\n```\n\n[Web](https://demo.test/app)\n"
+        (self.path / "run.jsonl").write_text(json.dumps({"out": "let a = 1;\n  let b = 2;"}) + "\n", encoding="utf-8")
+        (self.path / "old.js").write_text("var a = 1\nvar b = 2\n", encoding="utf-8")
+        self.brief["code"] = {
+            "title": "De var a let", "evidence": cite("Ordena facturas"),
+            "before": {"label": "Antes", "file": "old.js", "code": "var a = 1\nvar b = 2", "mark": [1]},
+            "after": {"label": "Después", "file": "run.jsonl", "code": "let a = 1;\n  let b = 2;", "mark": [2]},
+        }
+        self.brief["limits"] = [{"title": "Respuesta vacía", "detail": "Obtiene 50", "evidence": cite("Una respuesta vacía obtiene 50.")}]
+        self.brief["links"] = [{"text": "Web", "url": "https://demo.test/app"}, {"text": "Inicio", "url": "#-inicio-rápido"}, {"text": "Uso", "url": "#uso-1"}]
+
+    def test_accepts_and_renders(self):
+        check_brief(self.brief, self.repo)
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        self.assertTrue({"code.svg", "limits-mobile.svg"} <= set(files))
+
+    def test_rejects_edited_code(self):
+        self.brief["code"]["after"]["code"] = "let a = 1;\nlet b = 2;"
+        self.rejects("no está tal cual", check_brief, self.brief, self.repo)
+
+    def test_rejects_links_outside_the_readme(self):
+        for url in ("https://evil.test", "http://demo.test/app", "javascript:alert(1)", "#comentario", "#nada"):
+            self.brief["links"] = [{"text": "x", "url": url}]
+            with self.subTest(url), self.assertRaises(Rejected):
+                check_brief(self.brief, self.repo)
+
+    def test_rejects_limit_without_source(self):
+        self.brief["limits"][0]["detail"] = "Obtiene 40"
+        self.rejects("el número 40", check_brief, self.brief, self.repo)
+
+    def test_links_are_escaped_and_wrap_the_hero(self):
+        out = insert(README, render(self.brief, self.repo, ART), [{"text": "<b>", "url": "https://demo.test/?a=1&b=2"}])
+        self.assertIn('<a href="https://demo.test/?a=1&amp;b=2">\n<picture>', out)
+        self.assertIn("&lt;b&gt;", out)
+
+    def test_light_theme_keeps_dark_fallback(self):
+        files = render(self.brief, self.repo, ART)
+        for name, svg in files.items():
+            with self.subTest(name):
+                self.assertIn('fill="#08090c"', svg)
+                self.assertIn("(prefers-color-scheme:light)", svg)
+
+
 class ArtTest(Case):
     def test_accepts_clean_art(self):
         check_art(ART)
@@ -115,6 +162,7 @@ class ArtTest(Case):
             ART.replace("art-a", "hero"),
             ART.replace("<style>", "<style>*{opacity:0}"),
             ART.replace("infinite", ""),
+            ART.replace("</svg>", '<circle r="4"><animate attributeName="r" values="1;4" dur="3s" repeatCount="indefinite"/></circle></svg>'),
             '<!DOCTYPE svg [<!ENTITY a "b">]>' + ART,
             ART.replace("</svg>", ""),
         ):

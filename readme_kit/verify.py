@@ -5,11 +5,13 @@
 - El SVG solo usa elementos y atributos de una lista permitida.
 """
 
+import json
 import re
 import xml.etree.ElementTree as ET
 
 from .brief import ACCENTS, MOTIFS, plain
 from .collect import safe_file
+from .links import anchors, urls
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 MAX_ART, MAX_FILE = 40_000, 2_500_000
@@ -89,7 +91,7 @@ def check_brief(brief, repo):
     problems = []
     if not isinstance(brief, dict):
         raise Rejected(["El guion debe ser un objeto JSON"])
-    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics"}
+    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links"}
     for key in sorted(set(brief) - known):
         problems.append(f"Campo desconocido: {key}")
     if brief.get("repo") != repo.slug:
@@ -112,7 +114,7 @@ def check_brief(brief, repo):
             shown = text_of(item, "text", key)
             if shown:
                 check_claim(problems, repo, key, shown, item.get("evidence"))
-    limits = {"tour": (0, 7), "terminal": (0, 5), "flow": (0, 5), "metrics": (0, 6)}
+    limits = {"tour": (0, 7), "terminal": (0, 5), "flow": (0, 5), "metrics": (0, 6), "limits": (0, 6), "links": (0, 5)}
     lists = {}
     for key, (low, high) in limits.items():
         items = brief.get(key, [])
@@ -135,7 +137,7 @@ def check_brief(brief, repo):
         if isinstance(item, dict) and (item.get("evidence") or NUMBER.search(str(item.get("caption", "")))):
             alt = item.get("evidence") or {"file": repo.readme_name, "quote": item.get("caption", "")}
             check_claim(problems, repo, where, str(item.get("caption", "")), alt)
-    for key, field in (("terminal", "text"), ("flow", "title")):
+    for key, field in (("terminal", "text"), ("flow", "title"), ("limits", "title")):
         for i, item in enumerate(lists[key]):
             shown = text_of(item, field, f"{key}[{i}]")
             if shown:
@@ -172,8 +174,67 @@ def check_brief(brief, repo):
         named = [str(item.get("unit", ""))] + [str(item[side]["label"]) for side in ("before", "after") if side in item]
         described = " ".join([shown, note, *named, *(f"{v:g}" if isinstance(v, (int, float)) else str(v) for v in values)])
         check_claim(problems, repo, where, described, item.get("evidence"))
+    for i, item in enumerate(lists["links"]):
+        where = f"links[{i}]"
+        text, url = text_of(item, "text", where), text_of(item, "url", where)
+        if len(text) > 24:
+            problems.append(f"{where}: el texto del enlace pasa de 24 caracteres")
+        if url.startswith("#"):
+            if url[1:] not in anchors(repo.readme):
+                problems.append(f"{where}: ningún título del README produce {url}")
+        elif url and (not url.startswith("https://") or url not in urls(repo.readme)):
+            problems.append(f"{where}: {url} no es un enlace https del README")
+    if brief.get("code") is not None:
+        check_code(problems, repo, brief["code"], text_of)
     if problems:
         raise Rejected(problems)
+
+
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (list, dict)):
+        for child in value.values() if isinstance(value, dict) else value:
+            yield from strings(child)
+
+
+def contains_code(path, code):
+    """El fragmento debe ser continuo y exacto. En JSON y JSONL se busca en el texto ya decodificado."""
+    source = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    if code in source:
+        return True
+    try:
+        if path.suffix == ".json":
+            return any(code in text for text in strings(json.loads(source)))
+        if path.suffix == ".jsonl":
+            return any(code in text for line in source.splitlines() if line.strip() for text in strings(json.loads(line)))
+    except ValueError:
+        pass
+    return False
+
+
+def check_code(problems, repo, item, text_of):
+    title = text_of(item, "title", "code")
+    if not isinstance(item, dict):
+        return
+    if title or item.get("note"):
+        check_claim(problems, repo, "code", f"{title} {item.get('note', '')}", item.get("evidence"))
+    for side in ("before", "after"):
+        where, block = f"code.{side}", item.get(side)
+        text_of(block, "label", where)
+        code, name = text_of(block, "code", where), text_of(block, "file", where)
+        if not code or not name:
+            continue
+        lines = code.split("\n")
+        if len(lines) > 16:
+            problems.append(f"{where}: máximo 16 líneas; elige un fragmento más corto")
+        if not all(isinstance(n, int) and 1 <= n <= len(lines) for n in block.get("mark", [])):
+            problems.append(f"{where}: `mark` lleva números de línea del fragmento")
+        path = safe_file(repo.path, name)
+        if path is None:
+            problems.append(f"{where}: no existe el archivo {name}")
+        elif not contains_code(path, code):
+            problems.append(f"{where}: el fragmento no está tal cual en {name}")
 
 
 # -------------------------------- SVG ---------------------------------
@@ -234,10 +295,11 @@ def check_art(text):
     if root.tag != f"{SVG_NS}svg" or root.get("viewBox") != "0 0 360 270":
         problems.append('La raíz debe ser <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270">')
     css = " ".join(node.text or "" for node in root.iter(f"{SVG_NS}style"))
-    animated = "animation" in css or any(node.tag.removeprefix(SVG_NS).startswith("animate") for node in root.iter())
-    if not animated:
+    if "animation" not in css:
         problems.append("El dibujo no tiene ninguna animación")
-    if "infinite" not in css and 'repeatCount="indefinite"' not in text:
+    if any(node.tag.removeprefix(SVG_NS) in {"animate", "animateTransform", "animateMotion", "set"} for node in root.iter()):
+        problems.append("Anima con CSS @keyframes, no con <animate>: es lo único que se detiene cuando alguien pide menos movimiento")
+    if "infinite" not in css:
         problems.append("Al menos una animación debe repetirse sin fin")
     names = [node.get("id") for node in root.iter() if node.get("id")]
     names += [name for node in root.iter() for name in (node.get("class") or "").split()]

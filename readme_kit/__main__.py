@@ -21,7 +21,7 @@ def build(repo, brief, art, out):
         check_art(art)
     files = render(brief, repo, art)
     check_files(files)
-    write(out, repo.readme_name, repo.readme, files)
+    write(out, repo.readme_name, repo.readme, files, brief.get("links", []))
     return files
 
 

@@ -6,9 +6,11 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @keyframes dash{to{stroke-dashoffset:-20}}.line{animation:dash .9s linear infinite}
 @keyframes lit{0%{stroke:#f0a44b;fill:#141926}16.3%{stroke:#f0a44b;fill:#141926}22.3%,100%{stroke:#232833;fill:#0f1218}}
 .box{fill:#0f1218;stroke:#232833;stroke-width:1.5;animation:lit 9.2s linear infinite backwards}
+@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#f0a44b"]{fill:#9a5200}.ui [stroke="#f0a44b"]{stroke:#9a5200}@keyframes lit{0%{stroke:#9a5200;fill:#eef3fb}16.3%{stroke:#9a5200;fill:#eef3fb}22.3%,100%{stroke:#d1d9e0;fill:#f6f8fa}}.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1.5;animation:lit 9.2s linear infinite backwards}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<rect width="840" height="180" rx="10" fill="#08090c"/>
+<g class="ui">
+<rect x=".5" y=".5" width="839" height="179" rx="10" fill="#08090c" stroke="#232833"/>
 <path class="line" d="M164.0 90.0H676.0" stroke="#f0a44b" stroke-opacity=".75" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
 <rect class="box" style="animation-delay:0s" x="28.0" y="28.0" width="136.0" height="124" rx="8"/>
 <text x="42" y="53" font-size="12" fill="#f0a44b" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">01</text>
@@ -39,4 +41,5 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <text x="690" y="97" font-size="12" fill="#98a2b3">La curva del</text>
 <text x="690" y="112" font-size="12" fill="#98a2b3">olvido dice qué</text>
 <text x="690" y="127" font-size="12" fill="#98a2b3">repasar</text>
+</g>
 </svg>

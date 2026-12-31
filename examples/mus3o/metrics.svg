@@ -4,9 +4,11 @@
 svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}.rise{animation:rise .7s ease-out backwards}
 @keyframes bar{0%{transform:scaleX(0)}14%,100%{transform:none}}.bar{transform-origin:40px 0;animation:bar 9s ease-out infinite}
+@media (prefers-color-scheme:light){.ui [fill="#08090c"]{fill:#ffffff}.ui [fill="#f2f5f9"]{fill:#1f2328}.ui [fill="#98a2b3"]{fill:#59636e}.ui [fill="#7d8696"]{fill:#656d76}.ui [stroke="#232833"]{stroke:#d1d9e0}.ui [fill="#151922"]{fill:#e6eaef}.ui [fill="#475063"]{fill:#8c959f}.ui [fill="#f0a44b"]{fill:#9a5200}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<rect width="840" height="241" rx="10" fill="#08090c"/>
+<g class="ui">
+<rect x=".5" y=".5" width="839" height="240" rx="10" fill="#08090c" stroke="#232833"/>
 <text x="40" y="38" font-size="16" fill="#f2f5f9" font-weight="600">Tokens que escribe la IA para generar un museo</text>
 <text x="40" y="64" font-size="13" fill="#98a2b3">JSON completo</text><text x="800" y="64" font-size="15" fill="#98a2b3" text-anchor="end" font-weight="700">10.900</text>
 <rect x="40" y="72" width="760" height="8" rx="4" fill="#151922"/><rect class="bar" style="animation-delay:0s" x="40" y="72" width="760.0" height="8" rx="4" fill="#475063"/>
@@ -18,5 +20,6 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 </g>
 <g class="rise" style="animation-delay:0.15s"><text x="420" y="193" font-size="34" fill="#f0a44b" font-weight="700">5</text>
 <text x="420" y="215" font-size="13" fill="#98a2b3">museos listos para entrar sin IA ni costo</text>
+</g>
 </g>
 </svg>
