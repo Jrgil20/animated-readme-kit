@@ -7,16 +7,6 @@
 </picture>
 
 <p align="center"><a href="#ejemplos">Ejemplos</a> · <a href="#uso">Uso</a> · <a href="#qué-escenas-usar">Qué escenas usar</a> · <a href="#límites">Límites</a></p>
-
-<picture>
-  <source media="(max-width: 600px)" srcset="./assets/readme/flow-mobile.svg" />
-  <img src="./assets/readme/flow.svg" width="100%" alt="Leer → Guion → Ilustración → Controles → README" />
-</picture>
-
-<picture>
-  <source media="(max-width: 600px)" srcset="./assets/readme/terminal-mobile.svg" />
-  <img src="./assets/readme/terminal.svg" width="100%" alt="Terminal: pip install -r requirements.txt ; export AI_COMMAND=&quot;mi-programa-de-ia&quot; ; python -m readme_kit usuario/repo --preview ; python -m readme_kit usuario/repo --into ../mi-clon" />
-</picture>
 <!-- animated-readme:end -->
 
 Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, flujo, cifras y una demostración. Se adapta al tema claro u oscuro y al teléfono.
@@ -56,7 +46,24 @@ El README lleva **la portada y hasta tres escenas**. Más que eso satura.
 
 El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o con dos demostraciones. Para elegir tú: `--scenes flow,metrics,tour`. Para ver todas en `out/`, sin modificar tu clon: `--scenes all`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
 
+### En qué sección van
+
+Arriba queda solo la portada. Las demás van bajo el título de la sección que explican: el guion la elige en `places`, con el título tal como está en el README.
+
+```json
+"places": {"flow": "Cómo funciona", "terminal": "Por comando"}
+```
+
+Si el guion no dice nada, el código usa la sección de donde salen más citas de esa escena; si salen de la introducción, queda junto a la portada. Para moverla, cambia `places`: si la mueves a mano, la próxima actualización la devuelve a su sitio. Si renombras una sección que aparece en `places`, la actualización falla y te dice cuáles hay.
+
 ## Cómo funciona
+
+<!-- animated-readme:start flow -->
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/flow-mobile.svg" />
+  <img src="./assets/readme/flow.svg" width="100%" alt="Leer → Guion → Ilustración → Controles → README" />
+</picture>
+<!-- animated-readme:end flow -->
 
 | Paso | Quién | Qué hace |
 |---|---|---|
@@ -64,7 +71,7 @@ El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o c
 | 2. Guion | IA | Elige escenas y textos. Cada afirmación lleva su archivo y su cita |
 | 3. Ilustración | IA | Dibuja una escena animada propia del proyecto |
 | 4. Controles | Código | Comprueba citas, cifras y SVG: rechaza citas que no existen, cifras sin fuente y SVG inseguro. Con la IA conectada, le devuelve los errores para que corrija, hasta 4 intentos |
-| 5. README | Código | Inserta las escenas entre dos marcas y deja intacto el resto |
+| 5. README | Código | Pone la portada arriba y cada escena en la sección que explica, entre marcas, y deja intacto el resto |
 
 ## Uso
 
@@ -73,6 +80,13 @@ El kit aplica esta regla solo y rechaza un README con más de cuatro escenas o c
 Abre este repositorio con tu agente y pídele: «Sigue `SKILL.md` con `usuario/repo`». El agente es la IA; no hace falta clave.
 
 ### Por comando
+
+<!-- animated-readme:start terminal -->
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/terminal-mobile.svg" />
+  <img src="./assets/readme/terminal.svg" width="100%" alt="Terminal: pip install -r requirements.txt ; export AI_COMMAND=&quot;mi-programa-de-ia&quot; ; python -m readme_kit usuario/repo --preview ; python -m readme_kit usuario/repo --into ../mi-clon" />
+</picture>
+<!-- animated-readme:end terminal -->
 
 Requiere Python 3.12+, `git` y Pillow. `--preview` necesita además Chrome o Chromium.
 
@@ -113,7 +127,7 @@ python -m readme_kit --workflow > ../mi-clon/.github/workflows/readme-animado.ym
 Si ya tienes un workflow, añade este paso después de `actions/checkout` con `fetch-depth: 0`. La acción redibuja, pero no hace commit; para guardar los cambios, copia el último paso de [la plantilla](templates/readme-animado.yml).
 
 ```yaml
-- uses: Jrgil20/animated-readme-kit@229a956535fbb9bb76232ec1b54b97e13652fe4a
+- uses: Jrgil20/animated-readme-kit@6b4004ba8bdee391f5c631bff19a57e941bd075c
 ```
 
 En `assets/readme/` el kit solo reemplaza o borra lo que él mismo escribió. Si encuentra una imagen ajena o editada a mano, se detiene sin tocar nada. El guion y el dibujo de `source/` sí son tuyos para editar: `--refresh` los usa.

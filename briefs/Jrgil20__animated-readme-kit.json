@@ -23,6 +23,10 @@
     "flow",
     "terminal"
   ],
+  "places": {
+    "flow": "Cómo funciona",
+    "terminal": "Por comando"
+  },
   "flow": [
     {
       "title": "Leer",
@@ -58,10 +62,10 @@
     },
     {
       "title": "README",
-      "detail": "Inserta las escenas, respeta el resto",
+      "detail": "Cada escena, en la sección que explica",
       "evidence": {
         "file": "README.md",
-        "quote": "Inserta las escenas entre dos marcas y deja intacto el resto"
+        "quote": "Pone la portada arriba y cada escena en la sección que explica"
       }
     }
   ],

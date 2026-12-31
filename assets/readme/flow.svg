@@ -39,8 +39,8 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <rect class="box" style="animation-delay:6.4s" x="676.0" y="28.0" width="136.0" height="124" rx="8"/>
 <text x="690" y="53" font-size="12" fill="#22d3ee" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">05</text>
 <text x="690" y="78" font-size="15" fill="#f2f5f9" font-weight="600">README</text>
-<text x="690" y="97" font-size="12" fill="#98a2b3">Inserta las</text>
-<text x="690" y="112" font-size="12" fill="#98a2b3">escenas, respeta</text>
-<text x="690" y="127" font-size="12" fill="#98a2b3">el resto</text>
+<text x="690" y="97" font-size="12" fill="#98a2b3">Cada escena, en la</text>
+<text x="690" y="112" font-size="12" fill="#98a2b3">sección que</text>
+<text x="690" y="127" font-size="12" fill="#98a2b3">explica</text>
 </g>
 </svg>
