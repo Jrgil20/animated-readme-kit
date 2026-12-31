@@ -6,6 +6,7 @@ el verificador exige lo mismo a los dos.
 
 import re
 import zlib
+from html import unescape
 
 from .collect import markdown_lines
 
@@ -24,6 +25,8 @@ ENGLISH = re.compile(r"\b(the|and|that|for|with|this|from|is|of|to)\b", re.I)
 def plain(text):
     """Quita el marcado de Markdown y deja el texto que se lee."""
     text = IMAGE.sub("", text)
+    text = re.sub(r"!\[[^\]]*\](?:\[[^\]]*\])?", "", text)
+    text = re.sub(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*\S+.*$", "", text, flags=re.M)  # destinos de enlaces por referencia
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"[*`]|(?<!\w)_+|_+(?!\w)", "", text)
@@ -38,15 +41,27 @@ def available(brief):
     return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
 
 
-def shown_images(markdown):
-    """Rutas locales de las imágenes que el README enseña de verdad, no las que solo menciona."""
+def clean_path(src):
+    return re.sub(r"^\./|^/", "", src.split("?")[0])
+
+
+def images(markdown):
+    """(texto alternativo, destino) de lo que el README enseña: ![a](b), ![a][ref], ![ref] y <img>."""
     text = without_code(markdown)
-    found = [src for _, src in IMAGE.findall(text)] + re.findall(r"""<img\b[^>]*?\bsrc=["']([^"']+)["']""", text, re.I)
-    # ![texto][ref] y ![ref], con su definición en otra línea.
+    found = IMAGE.findall(text)
     targets = {name.casefold(): src for name, src in re.findall(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)", text, re.M)}
     for alt, name in re.findall(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()", text):
-        found += filter(None, [targets.get((name or alt).casefold())])
-    return {re.sub(r"^\./|^/", "", src.split("?")[0]) for src in found}
+        if (name or alt).casefold() in targets:
+            found.append((alt, targets[(name or alt).casefold()]))
+    for tag in HTML_IMAGE.findall(text):
+        attributes = {key.lower(): unescape(value) for key, _, value in re.findall(r"""\b(src|alt)\s*=\s*(["'])(.*?)\2""", tag, re.I | re.S)}
+        if "src" in attributes:
+            found.append((attributes.get("alt", ""), attributes["src"]))
+    return found
+
+
+def shown_images(markdown):
+    return {clean_path(src) for _, src in images(markdown)}
 
 
 def shorten(text, limit):
@@ -78,16 +93,9 @@ def first_paragraph(markdown):
 
 
 def screenshots(markdown, limit=5):
-    markdown = without_code(markdown)
-    found = [(alt, src) for alt, src in IMAGE.findall(markdown)]
-    for tag in HTML_IMAGE.findall(markdown):
-        src = re.search(r'src="([^"]+)"', tag)
-        alt = re.search(r'alt="([^"]*)"', tag)
-        if src:
-            found.append((alt.group(1) if alt else "", src.group(1)))
     shots, seen = [], set()
-    for alt, src in found:
-        path = src.split("?")[0].removeprefix("./")
+    for alt, src in images(markdown):
+        path = clean_path(src)
         if "://" in src or path in seen or NOT_A_SCREENSHOT.search(path):
             continue
         if re.search(r"\.(png|jpe?g|webp)$", path, re.I) and alt.strip():

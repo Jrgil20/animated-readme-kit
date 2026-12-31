@@ -96,7 +96,7 @@ def check_shape(value, shape, where, problems):
         problems.append(f"{where}: está vacío o lleva caracteres de control")
 
 
-def check_claim(problems, repo, where, shown, evidence, values=()):
+def check_claim(problems, repo, where, shown, evidence, values=(), image=None):
     if not evidence:
         problems.append(f"{where}: falta `evidence` con `file` y `quote`")
         return
@@ -115,7 +115,7 @@ def check_claim(problems, repo, where, shown, evidence, values=()):
         problems.append(f"{where}: {trouble}")
         return
     # El texto alternativo describe una imagen: solo respalda la leyenda de esa imagen.
-    seen = matched(source, quote, alt=where.startswith("tour["))
+    seen = matched(source, quote, image)
     if seen is None:
         problems.append(f"{where}: la cita no aparece en {name}, o tiene menos de 4 caracteres legibles: «{quote}»")
         return
@@ -166,7 +166,7 @@ def check_brief(brief, repo, gallery=False):
             problems.append(f"{where}: {item['image']} está en Git LFS y no se descargó; elige otra")
         # La leyenda describe una imagen, pero si trae cifras deben tener fuente.
         if item.get("evidence") or figures(item["caption"]):
-            check_claim(problems, repo, where, item["caption"], item.get("evidence") or {"file": repo.readme_name, "quote": item["caption"]})
+            check_claim(problems, repo, where, item["caption"], item.get("evidence") or {"file": repo.readme_name, "quote": item["caption"]}, image=item["image"])
     for key, field in (("terminal", "text"), ("flow", "title"), ("limits", "title")):
         for i, item in enumerate(brief.get(key, [])):
             if field not in item:

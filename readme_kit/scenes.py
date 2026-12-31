@@ -52,10 +52,15 @@ def width(text, size, bold=False):
     return total * size * (1.07 if bold else 1.0)
 
 
-def wrap(text, size, limit, lines, bold=False):
-    """Parte en líneas que caben. Si no entra, falla: recortar cambiaría lo que se afirma."""
+def wrap(text, size, limit, lines, bold=False, split=False):
+    """Parte en líneas que caben. Si no entra, falla: recortar cambiaría lo que se afirma. `split` parte palabras más anchas que la línea."""
     rows, current = [], ""
     for word in text.split():
+        while split and width(word, size, bold) > limit:
+            fits = next(n for n in range(len(word), 0, -1) if width(word[:n], size, bold) <= limit)
+            rows += [current] if current else []
+            rows.append(word[:fits])
+            current, word = "", word[fits:]
         candidate = f"{current} {word}".strip()
         if current and width(candidate, size, bold) > limit:
             rows.append(current)
@@ -80,7 +85,7 @@ def headline(text, size, limit, floor=20):
     """(tamaño, líneas) de un nombre. Si no cabe en una línea, se parte tras un espacio o un guion; nunca se recorta."""
     if width(text, floor, True) <= limit:
         return fit(text, size, limit, bold=True, floor=floor), [text]
-    for size in range(min(size, 30), floor - 1, -1):
+    for lines, size in [(lines, size) for lines in (2, 3) for size in range(min(size, 30), floor - 1, -1)]:
         rows = [""]
         for part in re.findall(r"[^\s\-_.]+[\s\-_.]*|[\s\-_.]+", text):
             # Un trozo sin guiones más ancho que la línea se parte por letras.
@@ -88,9 +93,9 @@ def headline(text, size, limit, floor=20):
                 if width((rows[-1] + piece).rstrip(), size, True) > limit:
                     rows.append("")
                 rows[-1] += piece
-        if len(rows) <= 2:
+        if len(rows) <= lines:
             return size, [row.rstrip() for row in rows]
-    raise ValueError(f"El título no cabe en 2 líneas: «{text}»")
+    raise ValueError(f"El título no cabe en 3 líneas: «{text}»")
 
 
 def label(x, y, text, size=15, fill=INK, cls="", anchor="", weight="", mono=False):
@@ -228,7 +233,7 @@ def hero(brief, repo, narrow=False, art=None):
     has_languages = bool(sum(repo.languages.values()))
     size, title_rows = headline(brief["title"], 40 if narrow else 56, room - (90 if narrow and not art else 0))
     text_size = 16 if narrow else 19
-    rows = wrap(brief["tagline"]["text"], text_size, room, 6 if narrow or art else 4)
+    rows = wrap(brief["tagline"]["text"], text_size, room, 6 if narrow or art else 4, split=True)
     kicker = brief.get("badge", {}).get("text", "")
     y = 58 if narrow else 66
     body = []

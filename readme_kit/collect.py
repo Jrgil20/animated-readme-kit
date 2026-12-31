@@ -50,34 +50,52 @@ def safe_file(root, relative):
 
 
 def markdown_lines(text):
-    """(línea, es_código), con vallas y código sangrado como los lee GitHub."""
-    fence, paragraph, listed = None, False, False
+    """(línea, es_código), con vallas y código sangrado como los lee GitHub, también dentro de listas."""
+    fence, paragraph, margins = None, False, []  # `margins`: dónde empieza el texto de cada lista abierta
     for line in text.splitlines(keepends=True):
-        bare = line.strip()
-        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
-        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        wide = line.expandtabs(4)
+        bare = wide.strip()
+        indent = len(wide) - len(wide.lstrip())
+        if not bare:
+            paragraph = False
+            yield line, fence is not None
+            continue
+        if fence and indent < fence[1]:
+            fence = None  # La lista que contenía la valla terminó.
         if fence:
-            if mark and mark[1].startswith(fence) and not mark[2].strip():
+            if indent - fence[1] < 4 and re.fullmatch(re.escape(fence[0]) + f"{re.escape(fence[0][0])}*", bare):
                 fence = None
             yield line, True
-        elif mark and (indent < 4 or listed) and not (mark[1][0] == "`" and "`" in mark[2]):
-            fence, paragraph = mark[1], False
-            yield line, True
-        elif bare and indent >= 4 and not paragraph and not listed:
+            continue
+        item = re.match(r"\s*(?:[-*+]|\d{1,9}[.)])(?: |$)", wide)
+        while margins and indent < margins[-1] and (item or not paragraph):
+            margins.pop()
+        margin = margins[-1] if margins else 0
+        if indent - margin >= 4:
+            yield line, not paragraph
+            continue
+        while item:
+            rest = wide[item.end() :]
+            gap = len(rest) - len(rest.lstrip())
+            margin = item.end() + (gap if gap < 4 else 0)
+            margins.append(margin)
+            bare = rest.strip()
+            item = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?: |$)").match(wide, margin) if bare else None
+        mark = re.match(r"(`{3,}|~{3,})(.*)", bare)
+        if mark and not (mark[1][0] == "`" and "`" in mark[2]):
+            fence, paragraph = (mark[1], margin), False
             yield line, True
         else:
-            if bare:
-                listed = bool(re.match(r"\s*(?:[-*+]|\d+[.)])\s", line)) or (listed and (indent >= 2 or paragraph))
             paragraph = bool(bare) and not bare.startswith("#")
             yield line, False
 
 
 def split_block(readme):
-    """(antes, después) del bloque del kit, o None si no hay. Las marcas dentro de un ejemplo de código no cuentan."""
+    """(antes, después) del bloque del kit, o None si no hay. El kit las escribe sin sangría: las demás son un ejemplo."""
     found, at = [], 0
     for line, code in markdown_lines(readme):
-        if not code and line.strip() in (START, END):
-            found.append((line.strip(), at, at + len(line.rstrip("\r\n"))))
+        if not code and line.rstrip() in (START, END):
+            found.append((line.rstrip(), at, at + len(line.rstrip("\r\n"))))
         at += len(line)
     if not found:
         return None

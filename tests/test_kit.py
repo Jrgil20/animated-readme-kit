@@ -23,7 +23,7 @@ from readme_kit.brief import SCENES, available, draft, shown_images
 from readme_kit.collect import inspect, parse_slug, safe_file
 from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.links import urls
-from readme_kit.scenes import aria, pick, render
+from readme_kit.scenes import RENDER, aria, pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -195,6 +195,19 @@ class FiguresTest(Case):
         self.repo.readme = text
         brief = {**self.brief, "metrics": [], "tour": [{"image": "shot.png", "caption": "Panel con 8 casos"}]}
         check_brief(brief, self.repo)
+        brief["tour"].append({"image": "otra.png", "caption": "Panel con 8 casos"})
+        (self.path / "otra.png").write_bytes((self.path / "shot.png").read_bytes())
+        self.rejects("tour[1]", check_brief, brief, self.repo)
+
+    def test_hidden_markdown_and_ranges_are_not_evidence(self):
+        text = README + "\nRango 12-30 días.\n\n![Panel con 9 casos][s]\n\n[s]: a.png\n[t]: https://x.test/777-dias\n"
+        (self.path / "README.md").write_text(text, encoding="utf-8")
+        self.repo.readme = text
+        self.claim("30 días", "30 días")
+        self.claim("12-30 días", "Rango 12-30 días.")
+        for quote in ("-30 días", "Panel con 9 casos", "777-dias"):
+            with self.subTest(quote), self.assertRaises(Rejected):
+                self.claim(quote, quote)
 
     def test_each_side_needs_its_value(self):
         self.brief["metrics"][0]["before"]["value"] = None
@@ -366,6 +379,15 @@ class WriteTest(Case):
         self.write(files=few)
         self.assertFalse(old.exists())
 
+    def test_crlf_checkout_is_not_an_edit(self):
+        self.write()
+        for path in (self.path / "assets/readme").rglob("*"):
+            if path.is_file():
+                path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.brief["title"] = "Otro"
+        self.write(files=render(self.brief, self.repo, ART))
+        self.assertIn("Otro", (self.path / "assets/readme/hero.svg").read_text(encoding="utf-8"))
+
     def test_a_failure_halfway_restores_everything(self):
         self.write()
         before = {p: p.read_bytes() for p in self.path.rglob("*") if p.is_file() and ".git" not in p.parts}
@@ -385,6 +407,19 @@ class WriteTest(Case):
     def test_indented_example_and_line_endings_survive(self):
         example = f"    {START}\n    ejemplo\n    {END}\n"
         self.assertIn(example, insert(f"# demo\n\n{example}", self.files))
+        inside = f"{START}\n  https://ejemplo.test ![x](a.png)\n  {END}\n"
+        for text in (
+            f"- Ejemplo:\n\n      {START}\n      https://ejemplo.test ![x](a.png)\n      {END}\n",
+            f"- ~~~md\n  {inside}  ~~~\n",
+            f"~~~\n    ~~~\n{START}\nhttps://ejemplo.test ![x](a.png)\n{END}\n~~~\n",
+            f"1. Uno\n   - Dos\n\n     ```md\n     {START}\n     https://ejemplo.test ![x](a.png)\n     {END}\n     ```\n",
+        ):
+            with self.subTest(text):
+                self.assertIn(text, insert(f"# demo\n\n{text}", self.files))
+                self.assertEqual((urls(text), shown_images(text)), (set(), set()))
+        listed = "- Uno\n\n    [web](https://si.test)\n\nTexto\n    [seguido](https://tambien.test)\n"
+        self.assertEqual(urls(listed), {"https://si.test", "https://tambien.test"})
+        self.assertTrue(insert("\ufeffSin título\r\n", self.files).startswith("\ufeff" + START))
         final = insert("# demo\r\n\r\nUno.\r\nDos.\r\n", self.files)
         self.assertTrue(final.endswith("Uno.\r\nDos.\r\n"))
         self.assertEqual(final.count("\n"), final.count("\r\n"))
@@ -446,6 +481,7 @@ class SceneTest(Case):
         check_files(files)
         expected = {"hero": "Demo", "tour": "Panel con 8 salas", "code": "nuevo()", "terminal": "Ordena", "flow": "Tres", "metrics": "10.900", "history": "1 commit", "limits": "Nada más"}
         self.assertEqual(set(expected), set(SCENES))
+        self.assertEqual(set(RENDER), set(SCENES))
         for name, text in expected.items():
             for suffix in ("", "-mobile"):
                 with self.subTest(name + suffix):
@@ -476,7 +512,7 @@ class SceneTest(Case):
         self.assertIn("1 ene 2025 – 25 ene 2025", spoken([date(2025, 1, day) for day in range(1, 26)]))
 
     def test_long_names_wrap_without_losing_letters(self):
-        for title in ("awesome-github-profile-readme", "github-readme-streak-stats", "x" * 40):
+        for title in ("awesome-github-profile-readme", "github-readme-streak-stats", "x" * 40, "W" * 40):
             self.brief["title"] = title
             for name in ("hero.svg", "hero-mobile.svg"):
                 root = ET.fromstring(render(self.brief, self.repo, ART)[name])
@@ -492,6 +528,8 @@ class SceneTest(Case):
         check_brief(brief, self.repo)
         self.assertNotIn("tour", brief)
         self.assertIn("terminal", brief)
+        self.repo.readme, self.repo.slug = "# Demo\n", "acme/" + "x" * 41
+        render(usable(draft(self.repo), self.repo), self.repo)
 
 
 class CommandTest(Case):
