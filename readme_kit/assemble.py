@@ -4,11 +4,10 @@ import re
 from html import escape, unescape
 from pathlib import Path
 
+from .collect import END, FOLDER, START
 from .scenes import aria
 
-START, END = "<!-- animated-readme:start -->", "<!-- animated-readme:end -->"
-FOLDER = "assets/readme"
-ORDER = ["hero", "tour", "code", "terminal", "flow", "metrics", "limits"]
+ORDER = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
 
 
 def block(files, links=()):

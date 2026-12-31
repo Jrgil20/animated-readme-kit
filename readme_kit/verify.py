@@ -10,7 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from .brief import ACCENTS, MOTIFS, plain
-from .collect import safe_file
+from .collect import FOLDER, safe_file, without_block
 from .links import anchors, urls
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
@@ -74,7 +74,10 @@ def check_claim(problems, repo, where, shown, evidence):
     if path is None:
         problems.append(f"{where}: no existe el archivo {name}")
         return
-    source = path.read_text(encoding="utf-8", errors="replace")
+    if path.is_relative_to((repo.path / FOLDER).resolve()):
+        problems.append(f"{where}: {FOLDER}/ lo genera este kit y no sirve como fuente")
+        return
+    source = without_block(path.read_text(encoding="utf-8", errors="replace"))
     # También en crudo: `plain` quita las imágenes y con ellas su texto alternativo.
     if normal(quote) not in normal(source) and " ".join(quote.split()).casefold() not in " ".join(source.split()).casefold():
         problems.append(f"{where}: la cita no aparece en {name}: «{quote}»")
@@ -91,7 +94,7 @@ def check_brief(brief, repo):
     problems = []
     if not isinstance(brief, dict):
         raise Rejected(["El guion debe ser un objeto JSON"])
-    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links"}
+    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links", "history"}
     for key in sorted(set(brief) - known):
         problems.append(f"Campo desconocido: {key}")
     if brief.get("repo") != repo.slug:
@@ -184,6 +187,11 @@ def check_brief(brief, repo):
                 problems.append(f"{where}: ningún título del README produce {url}")
         elif url and (not url.startswith("https://") or url not in urls(repo.readme)):
             problems.append(f"{where}: {url} no es un enlace https del README")
+    story = brief.get("history")
+    if story is not None and (not isinstance(story, dict) or set(story) - {"title"} or not isinstance(story.get("title", ""), str)):
+        problems.append("`history` es un objeto con `title` opcional; las cifras las calcula el código")
+    elif story and NUMBER.search(story.get("title", "")):
+        problems.append("`history.title` no lleva cifras: las calcula el código a partir de git")
     if brief.get("code") is not None:
         check_code(problems, repo, brief["code"], text_of)
     if problems:

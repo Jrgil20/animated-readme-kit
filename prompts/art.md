@@ -22,7 +22,7 @@ Evita lo genérico: cerebros, robots con antena, engranajes, cohetes, circuitos 
 - Trazo y geometría limpios, con profundidad: dos o tres planos, no iconos sueltos.
 - Colores: el acento del guion (`blue #4c8dff`, `cyan #22d3ee`, `violet #a78bfa`, `amber #f0a44b`, `green #3ecf8e`), blanco `#f2f5f9`, grises `#98a2b3` y `#475063`, y como mucho un color más.
 - Sin rectángulo de fondo: la escena flota sobre la portada. Deja 8 px libres en los bordes.
-- Debe leerse sobre los dos fondos: dibuja cuerpos con relleno propio y evita líneas blancas sueltas. Si una pieza lo necesita, cambia su color con `@media (prefers-color-scheme:light){.art-…{}}`.
+- Debe leerse sobre los dos fondos: dibuja cuerpos con relleno propio, más claros que `#475063` si son grandes para que no se fundan con el fondo oscuro, y evita líneas blancas sueltas. Si una pieza lo necesita, cambia su color con `@media (prefers-color-scheme:light){.art-…{}}`.
 - Movimiento lento y continuo, de 3 a 12 segundos, que se repita sin salto. Un solo gesto principal; el resto acompaña.
 - **El estado sin animar debe verse completo y bien compuesto.** Hay visores que no animan.
 - Texto: ninguno, o trazos que lo sugieran.

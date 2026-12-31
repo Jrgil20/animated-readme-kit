@@ -1,6 +1,6 @@
 # Animated README Kit — NodoSapien
 
-Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, capturas, código antes y después, terminal, flujo, cifras y límites. Se adapta al tema claro u oscuro y al teléfono.
+Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, capturas, código antes y después, terminal, flujo, cifras, historia y límites. Se adapta al tema claro u oscuro y al teléfono.
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
@@ -16,6 +16,8 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 
 ![Cifras de mus3o](./examples/mus3o/metrics.svg)
 
+![Historia de mus3o](./examples/mus3o/history.svg)
+
 ### [edge-clean-copilot](https://github.com/Jrgil20/edge-clean-copilot)
 
 ![Portada animada de Edge Clean Copilot](./examples/edge-clean-copilot/hero.svg)
@@ -27,6 +29,8 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 ![Flujo de Edge Clean Copilot](./examples/edge-clean-copilot/flow.svg)
 
 ![Cifras de Edge Clean Copilot](./examples/edge-clean-copilot/metrics.svg)
+
+![Historia de Edge Clean Copilot](./examples/edge-clean-copilot/history.svg)
 
 ![Límites de Edge Clean Copilot](./examples/edge-clean-copilot/limits.svg)
 
@@ -43,6 +47,7 @@ La IA elige las que aporten; solo la portada es fija.
 | `terminal` | Comandos que se escriben | Cita |
 | `flow` | De 3 a 5 pasos | Cita por paso |
 | `metrics` | Barras a escala y cifras | Que cada número esté en su cita |
+| `history` | Los commits como torres, con una bola que las recorre | Nada: lo calcula el código desde git |
 | `limits` | Lo que el proyecto admite que no hace | Cita por límite |
 
 ## Cómo funciona
@@ -81,12 +86,21 @@ python -m readme_kit dueño/repo --into ../mi-clon     # escribe en tu clon, sin
 
 | Opción | Efecto |
 |---|---|
+| `--refresh CARPETA` | Redibuja sin IA las escenas de un clon que ya las tiene |
 | `--redo` | Pide a la IA otro guion y otra ilustración |
 | `--no-ai` | Borrador sin IA, con fondo de plantilla |
 | `--out` | Cambia la carpeta de salida |
 | `--briefs` | Cambia la carpeta de guiones e ilustraciones |
 
 El guion y la ilustración quedan en `briefs/`. Puedes editarlos y volver a correr el comando sin gastar IA.
+
+## Mantenerlo al día
+
+`--into` guarda el guion y la ilustración en `assets/readme/source/` del proyecto. Con eso, una acción semanal redibuja las escenas sin IA y las deja en tu propio repositorio, sin servicios externos. Copia [`templates/readme-animado.yml`](templates/readme-animado.yml) en `.github/workflows/`.
+
+También sirve de alarma: si tu README deja de decir algo que una escena afirma, la acción falla y te dice qué frase cambió.
+
+Mientras este repositorio sea privado, solo podrán usar la acción los repositorios a los que NodoSapien les dé acceso.
 
 ## Límites
 

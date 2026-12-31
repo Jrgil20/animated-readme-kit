@@ -13,6 +13,7 @@ from html import escape
 from PIL import Image
 
 from .collect import safe_file
+from .history import UNITS, buckets, commit_days, name
 
 BG, INK, MUTED, DIM, LINE = "#08090c", "#f2f5f9", "#98a2b3", "#7d8696", "#232833"
 PALETTE = {"blue": "#4c8dff", "cyan": "#22d3ee", "violet": "#a78bfa", "amber": "#f0a44b", "green": "#3ecf8e"}
@@ -22,7 +23,7 @@ WIDE, NARROW = 840, 420
 # Tema claro: cada color oscuro tiene su pareja, con contraste para texto sobre blanco.
 LIGHT = {
     BG: "#ffffff", INK: "#1f2328", MUTED: "#59636e", DIM: "#656d76", LINE: "#d1d9e0", "#0f1218": "#f6f8fa", "#141926": "#eef3fb",
-    "#151922": "#e6eaef", "#475063": "#8c959f", "#3a4252": "#c3cad3", "#fff": "#1f2328",
+    "#151922": "#e6eaef", "#475063": "#8c959f", "#5b6579": "#aab2bd", "#3a4252": "#c3cad3", "#fff": "#1f2328",
     "#4c8dff": "#1f5fd6", "#22d3ee": "#0e7490", "#a78bfa": "#6d3fd4", "#f0a44b": "#9a5200", "#3ecf8e": "#0f7a4c", "#ff7b72": "#cf222e",
 }
 LANGUAGE_COLORS = {
@@ -30,7 +31,7 @@ LANGUAGE_COLORS = {
     "Rust": "#dea584", "Java": "#b07219", "C": "#8a8a8a", "C++": "#f34b7d", "C#": "#178600", "CSS": "#663399",
     "HTML": "#e34c26", "Jupyter Notebook": "#da5b0b", "Solidity": "#aa6746", "Astro": "#ff5a03", "Dockerfile": "#384d54",
 }
-WORDS = {"es": {"other": "Otros", "limits": "Lo que conviene saber antes"}, "en": {"other": "Other", "limits": "Know before you use it"}}
+WORDS = {"es": {"other": "Otros", "limits": "Lo que conviene saber antes", "history": "Así se construyó"}, "en": {"other": "Other", "limits": "Know before you use it", "history": "How it was built"}}
 
 
 # ------------------------------- TEXTO --------------------------------
@@ -507,14 +508,94 @@ def limits(brief, repo, narrow=False):
     return document(w, math.ceil(y + tallest + 24), spoken, "\n".join(style), "\n".join(body))
 
 
-SCENES = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "limits": limits}
+def history(brief, repo, narrow=False):
+    """Cada torre es un periodo con commits, a escala desde cero. Una bola las recorre en orden."""
+    lang, accent = brief["lang"], PALETTE[brief["accent"]]
+    unit, bars = buckets(commit_days(repo.path))
+    if len(bars) < 3:
+        raise ValueError("`history` necesita commits en 3 días distintos o más; quítala del guion")
+    w, pad = (NARROW, 24) if narrow else (WIDE, 40)
+    total, peak = sum(n for _, n in bars), max(range(len(bars)), key=lambda i: bars[i][1])
+    words = UNITS[lang]
+    span = f"{name(bars[0][0], lang, True)} – {name(bars[-1][0], lang, True)}"
+    summary = f"{number(total, lang)} commits · {len(bars)} {words[unit][len(bars) != 1]} {words['with']}".strip()
+    title = brief["history"].get("title") or WORDS[lang]["history"]
+    body, y = [], 16.0
+    for row in wrap(title, 16, w - 2 * pad, 2, bold=True):
+        y += 24
+        body.append(label(pad, y, row, 16, INK, weight="600"))
+    for row in ([summary, span] if narrow else [f"{summary} · {span}"]):
+        y += 20
+        body.append(label(pad, y, row, 13, MUTED))
+    step = min(92 if not narrow else 62, (w - 2 * pad) / len(bars))
+    half = min(step * 0.46, 34)
+    deep, tall = half * 0.5, 120 if narrow else 150
+    ground = y + 40 + deep + tall
+    left = (w - step * len(bars)) / 2 + step / 2
+    n, hop = len(bars), 0.62
+    seconds = n * hop + 4
+    style = [
+        "@keyframes up{0%{transform:translateY(var(--h))}7%,100%{transform:none}}.up{animation:up "
+        f"{seconds:.2f}s cubic-bezier(.2,.8,.3,1) infinite backwards}}"
+    ]
+    # El suelo es una losa con la misma perspectiva que las torres.
+    x0, x1 = left - half - 8, left + (n - 1) * step + half + 8
+    body.append(f'<path d="M{x0:.1f} {ground:.1f}L{x0 + deep * 2:.1f} {ground - deep - 5:.1f}H{x1 - deep * 2:.1f}L{x1:.1f} {ground:.1f}L{x1 - deep * 2:.1f} {ground + deep + 5:.1f}H{x0 + deep * 2:.1f}Z" fill="#0f1218" stroke="{LINE}"/>')
+    tops = []
+    for i, (key, count) in enumerate(bars):
+        x, height = left + i * step, max(3.0, tall * count / bars[peak][1])
+        top = ground - height
+        tops.append((x, top))
+        color = accent if i == peak else "#5b6579"
+        clip = f"M{x - half:.1f} {top - deep - 60:.1f}H{x + half:.1f}V{ground:.1f}L{x:.1f} {ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z"
+        body.append(
+            f'<clipPath id="k{i}"><path d="{clip}"/></clipPath><g clip-path="url(#k{i})"><g class="up" style="--h:{height + 2 * deep:.1f}px;animation-delay:{i * hop:.2f}s">'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z" fill="{color}"/>'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x - half:.1f} {ground:.1f}Z" fill="#000" fill-opacity=".28"/>'
+            f'<path d="M{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x + half:.1f} {ground:.1f}Z" fill="{color}"/>'
+            f'<path d="M{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}V{ground + deep:.1f}L{x + half:.1f} {ground:.1f}Z" fill="#000" fill-opacity=".5"/>'
+            f'<path d="M{x - half:.1f} {top:.1f}L{x:.1f} {top - deep:.1f}L{x + half:.1f} {top:.1f}L{x:.1f} {top + deep:.1f}Z" fill="{color}"/></g></g>'
+        )
+    # La bola: x avanza a ritmo constante e y sube y cae, con posición base en la última torre.
+    end_x, end_y = tops[-1]
+    across, bounce = [], []
+    for i, (x, top) in enumerate(tops):
+        at = 100 * (i * hop + 0.42) / seconds
+        rest = at + 100 * 0.1 / seconds
+        across.append(f"{at:.2f}%,{rest:.2f}%{{transform:translateX({x - end_x:.1f}px)}}")
+        bounce.append(f"{at:.2f}%,{rest:.2f}%{{transform:translateY({top - end_y:.1f}px);animation-timing-function:cubic-bezier(.2,.7,.5,1)}}")
+        if i + 1 < n:
+            middle = rest + 100 * (hop - 0.1) / 2 / seconds
+            bounce.append(f"{middle:.2f}%{{transform:translateY({min(top, tops[i + 1][1]) - end_y - 18:.1f}px);animation-timing-function:cubic-bezier(.5,0,.8,.3)}}")
+    first_x, first_y = tops[0]
+    style.append(f"@keyframes across{{0%{{transform:translateX({first_x - end_x:.1f}px)}}{''.join(across)}100%{{transform:none}}}}.across{{animation:across {seconds:.2f}s linear infinite}}")
+    style.append(f"@keyframes bounce{{0%{{transform:translateY({first_y - end_y - 60:.1f}px);animation-timing-function:ease-in}}{''.join(bounce)}100%{{transform:none}}}}.bounce{{animation:bounce {seconds:.2f}s infinite}}")
+    style.append(f"@keyframes seen{{0%{{opacity:0}}3%,97%{{opacity:1}}100%{{opacity:0}}}}.seen{{animation:seen {seconds:.2f}s linear infinite}}")
+    radius = 5 if narrow else 7
+    body.append(f'<g class="seen"><g class="across"><g class="bounce"><circle cx="{end_x:.1f}" cy="{end_y - radius:.1f}" r="{radius}" fill="{INK}"/></g></g></g>')
+    peak_x, peak_top = tops[peak]
+    shown = f"{number(bars[peak][1], lang)} commits"
+    body.append(label(round(min(max(peak_x, pad + width(shown, 13, True) / 2), w - pad - width(shown, 13, True) / 2), 1), round(peak_top - deep - 10, 1), shown, 13, accent, anchor="middle", weight="700"))
+    # Fechas bajo las torres; si no caben todas, primera, pico y última.
+    size, foot, drawn = 11, ground + deep + 26, []
+    for i in [peak, 0, n - 1, *range(n)]:
+        text = name(bars[i][0], lang)
+        x, room = tops[i][0], width(text, size) / 2 + 5
+        if all(abs(x - other) > room + space for other, space in drawn) and pad / 2 < x - room and x + room < w - pad / 2:
+            drawn.append((x, room))
+            body.append(label(round(x, 1), round(foot, 1), text, size, accent if i == peak else DIM, anchor="middle"))
+    spoken = f"{title}: {summary}, {span}. {name(bars[peak][0], lang, True)}: {shown}"
+    return document(w, math.ceil(foot + 20), spoken, "\n".join(style), "\n".join(body))
+
+
+SCENES = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "history": history, "limits": limits}
 
 
 def render(brief, repo, art=None):
     """Devuelve {archivo: svg}. Cada escena sale en ancho de escritorio y de teléfono."""
     files = {}
     for name, scene in SCENES.items():
-        if name == "hero" or brief.get(name):
+        if name == "hero" or brief.get(name) not in (None, []):
             extra = {"art": art} if name == "hero" else {}
             files[f"{name}.svg"] = scene(brief, repo, **extra)
             files[f"{name}-mobile.svg"] = scene(brief, repo, narrow=True, **extra)

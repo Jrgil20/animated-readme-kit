@@ -15,8 +15,10 @@ from unittest import mock
 from PIL import Image
 
 from readme_kit import generate
+from readme_kit.__main__ import refresh
 from readme_kit.assemble import END, START, insert
 from readme_kit.collect import inspect, parse_slug, safe_file
+from readme_kit.history import REFRESH, buckets, commit_days
 from readme_kit.scenes import render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
@@ -143,6 +145,65 @@ class NewScenesTest(Case):
             with self.subTest(name):
                 self.assertIn('fill="#08090c"', svg)
                 self.assertIn("(prefers-color-scheme:light)", svg)
+
+
+class HistoryTest(Case):
+    def commit(self, day, message="x"):
+        stamp = f"{day}T12:00:00"
+        env = {**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}
+        subprocess.run(["git", "-C", str(self.path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message], check=True, env=env)
+
+    def test_counts_come_from_git(self):
+        for day in ("2026-01-02", "2026-01-02", "2026-01-05"):
+            self.commit(day)
+        self.commit("2026-01-09", REFRESH)
+        self.assertEqual(len(commit_days(self.path)), 4)
+        self.brief["history"] = {}
+        check_brief(self.brief, self.repo)
+        files = render(self.brief, self.repo, ART)
+        check_files(files)
+        self.assertIn("4 commits · 3 días con actividad", files["history.svg"])
+
+    def test_long_histories_are_grouped(self):
+        from datetime import date, timedelta
+
+        unit, bars = buckets([date(2025, 1, 1) + timedelta(days=i) for i in range(365)])
+        self.assertEqual((unit, len(bars), sum(n for _, n in bars)), ("month", 12, 365))
+
+    def test_ai_cannot_write_the_figures(self):
+        self.brief["history"] = {"title": "9000 commits"}
+        self.rejects("no lleva cifras", check_brief, self.brief, self.repo)
+
+
+class RefreshTest(Case):
+    def setUp(self):
+        super().setUp()
+        source = self.path / "assets/readme/source"
+        source.mkdir(parents=True)
+        (source / "brief.json").write_text(json.dumps(BRIEF), encoding="utf-8")
+        (source / "art.svg").write_text(ART, encoding="utf-8")
+        for patch in (mock.patch("readme_kit.collect.api", side_effect=lambda path: {"Python": 1} if path.endswith("languages") else {}), mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "acme/demo"}), contextlib.redirect_stdout(io.StringIO())):
+            patch.__enter__()
+            self.addCleanup(patch.__exit__, None, None, None)
+
+    def test_refresh_is_stable(self):
+        refresh(self.path)
+        first = (self.path / "README.md").read_text(encoding="utf-8")
+        refresh(self.path)
+        self.assertEqual(first, (self.path / "README.md").read_text(encoding="utf-8"))
+        self.assertIn(START, first)
+
+    def test_refresh_fails_when_the_readme_no_longer_says_it(self):
+        refresh(self.path)
+        readme = self.path / "README.md"
+        # El texto sigue en el bloque del kit, pero el proyecto ya no lo afirma.
+        readme.write_text(readme.read_text(encoding="utf-8").replace("Ordena facturas en 3 pasos.\n", "Ordena recibos.\n"), encoding="utf-8")
+        with self.assertRaises(Rejected):
+            refresh(self.path)
+
+    def test_generated_files_are_not_evidence(self):
+        self.brief["tagline"]["evidence"] = {"file": "assets/readme/source/brief.json", "quote": "Ordena facturas en 3 pasos"}
+        self.rejects("no sirve como fuente", check_brief, self.brief, self.repo)
 
 
 class ArtTest(Case):

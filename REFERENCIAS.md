@@ -18,3 +18,17 @@ De estos proyectos se tomaron **ideas, no código ni imágenes**. Cada enlace ap
 - **Imágenes servidas por terceros.** Si el servicio cae, la portada desaparece. Aquí todo queda en el repositorio.
 - **Grabaciones de terminal.** La de [release-it](https://github.com/release-it/release-it) pesa 37 KB y la de [amazing-github-template](https://github.com/dec0dOS/amazing-github-template), 164 KB. La terminal del kit ronda los 5 KB y se lee aunque no se anime.
 - **Índice propio.** GitHub ya ofrece uno en cada README.
+
+## Perfiles de GitHub
+
+También se revisaron siete proyectos pensados para perfiles. De tres salió una idea que sirve a un proyecto; otra vez, idea y no código.
+
+| En el kit | Idea tomada de | Qué se ve allí | Qué cambia aquí |
+|---|---|---|---|
+| `history`: commits como torres | [lowlighter/metrics](https://github.com/lowlighter/metrics/blob/366f8b9dfe3a59656c67d5dcad9950f59c9bc96d/source/plugins/isocalendar/README.md) (MIT) | Calendario isométrico de los commits de una persona | Cuenta la historia de un proyecto: solo periodos con actividad, a escala y con el pico señalado |
+| La bola que recorre las torres | [Platane/snk](https://github.com/Platane/snk/tree/a041d6c27ba561a39f5be9c26a784812765e434b) (sin licencia visible) | Una serpiente que se mueve por las contribuciones reales | Avanza en orden cronológico y construye cada torre al llegar |
+| Actualización semanal guardada en el repositorio | [lowlighter/metrics](https://github.com/lowlighter/metrics/tree/366f8b9dfe3a59656c67d5dcad9950f59c9bc96d) (MIT), [anuraghazra/github-readme-stats](https://github.com/anuraghazra/github-readme-stats/blob/d650a91e4535387e8d9c67a90e8dbaa557d29ed4/readme.md) (MIT) y [DenverCoder1/github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats/blob/646e839390647438131ee92754e182d1a026a339/README.md) (MIT) | GitHub Actions genera el SVG y lo deja en el repositorio | Además vuelve a comprobar las citas y falla si el README ya no las dice |
+
+[awesome-github-profile-readme](https://github.com/abhisheknaiidu/awesome-github-profile-readme/tree/a2f2de46099a6d503d9240d8f90b4f504755b27f) (CC0), [Awesome-Profile-README-templates](https://github.com/kautukkundan/Awesome-Profile-README-templates/tree/72a8f8ed3dca4829ec77c0eb0afa04d70b5e441f) y [awesome-readme-tools](https://github.com/dhyeythumar/awesome-readme-tools/tree/60b426cf472d2752b1d309a1a4c15f6f09c7d6ea) (CC0) son listas y plantillas de perfiles: no se tomó nada de ellas.
+
+Se descartó la racha de días seguidos: premia la constancia de una persona y no dice nada de un proyecto.
