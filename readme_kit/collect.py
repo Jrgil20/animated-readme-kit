@@ -12,6 +12,7 @@ from pathlib import Path
 
 SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
 START, END = "<!-- animated-readme:start -->", "<!-- animated-readme:end -->"
+MARK = re.compile(r"<!-- animated-readme:(start|end)(?: ([a-z]+))? -->")
 FOLDER = "assets/readme"
 
 
@@ -92,27 +93,26 @@ def markdown_lines(text):
             yield line, False
 
 
-def split_block(readme):
-    """(antes, después) del bloque del kit, o None si no hay. El kit las escribe sin sangría: las demás son un ejemplo."""
-    if readme.startswith("\ufeff"):
-        parts = split_block(readme[1:])
-        return parts and ("\ufeff" + parts[0], parts[1])
-    found, at = [], 0
-    for line, code in markdown_lines(readme):
-        if not code and line.rstrip() in (START, END):
-            found.append((line.rstrip(), at, at + len(line.rstrip("\r\n"))))
+def blocks(readme):
+    """(escena, inicio, fin) de cada bloque del kit; la portada va sin nombre. Las marcas con sangría o en código son un ejemplo."""
+    found, at = [], 1 if readme.startswith("\ufeff") else 0
+    for line, code in markdown_lines(readme[at:]):
+        mark = None if code else MARK.fullmatch(line.rstrip())
+        if mark:
+            found.append((mark[1], mark[2], at, at + len(line.rstrip("\r\n"))))
         at += len(line)
-    if not found:
-        return None
-    if [mark for mark, _, _ in found] != [START, END]:
-        raise ValueError("las marcas animated-readme del README están incompletas, repetidas o al revés; déjalas en una sola pareja")
-    return readme[: found[0][1]], readme[found[1][2] :]
+    pairs = list(zip(found[::2], found[1::2]))
+    names = [first[1] for first, _ in pairs]
+    if len(found) % 2 or len(set(names)) != len(names) or any((a[0], b[0]) != ("start", "end") or a[1] != b[1] for a, b in pairs):
+        raise ValueError("las marcas animated-readme del README están incompletas, repetidas o al revés; deja una pareja por bloque")
+    return [(first[1], first[2], last[3]) for first, last in pairs]
 
 
 def without_block(readme):
     """El README sin lo que insertó el kit: una escena no puede ser la prueba de sí misma."""
-    parts = split_block(readme)
-    return "".join(parts) if parts else readme
+    for _, start, end in reversed(blocks(readme)):
+        readme = readme[:start] + readme[end:]
+    return readme
 
 
 class SameHost(urllib.request.HTTPRedirectHandler):

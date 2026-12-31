@@ -1,4 +1,4 @@
-"""Paso 5: inserta las escenas en el README, entre marcas, sin tocar el resto."""
+"""Paso 5: reparte las escenas por el README, cada una entre marcas, sin tocar el resto."""
 
 import hashlib
 import json
@@ -7,15 +7,17 @@ import re
 from html import escape, unescape
 from pathlib import Path
 
-from .collect import END, FOLDER, START, split_block
+from .collect import END, FOLDER, START, blocks
+from .place import sections
 from .scenes import aria
 
 MANIFEST = "source/manifest.json"
 
 
-def block(files, links=()):
+def block(files, links=(), scene=None):
     """La portada lleva al primer enlace si es una web; debajo van todos, porque dentro de un SVG no se puede pulsar."""
-    parts = [START]
+    start, end = (f"{mark[:-4]} {scene} -->" if scene else mark for mark in (START, END))
+    parts = [start]
     home = next((link["url"] for link in links[:1] if link["url"].startswith("https://")), None)
     for name in [file.removesuffix(".svg") for file in files if not file.endswith("-mobile.svg")]:
         alt = escape(unescape(aria(files[f"{name}.svg"])), quote=True)
@@ -29,7 +31,7 @@ def block(files, links=()):
         if name == "hero" and links:
             row = " · ".join(f'<a href="{escape(link["url"])}">{escape(link["text"])}</a>' for link in links)
             parts.append(f'<p align="center">{row}</p>\n')
-    return "\n".join(parts) + END
+    return "\n".join(parts) + end
 
 
 def lf(data):
@@ -37,19 +39,42 @@ def lf(data):
     return data.replace(b"\r\n", b"\n")
 
 
-def insert(readme, files, links=()):
-    """Reemplaza el bloque anterior; si no hay, lo pone bajo el primer título."""
+def insert(readme, files, links=(), places=None):
+    """La portada reemplaza a la anterior o va bajo el primer título. Cada escena de `places` va bajo el título de su sección."""
     if readme.startswith("\ufeff"):
-        return "\ufeff" + insert(readme[1:], files, links)
-    new, parts = block(files, links), split_block(readme)
-    eol = "\r\n" if "\r\n" in readme else "\n"
-    new = new.replace("\n", eol)
-    if parts:
-        return parts[0] + new + parts[1]
-    title = re.search(r"\A\s*(?:<!--.*?-->\s*)*# [^\n]*(?:\n|\Z)", readme, re.S)
-    head, rest = (readme[: title.end()].rstrip("\r\n") + eol * 2, readme[title.end() :]) if title else ("", readme)
-    rest = rest.lstrip("\r\n")
-    return f"{head}{new}{eol}{eol + rest if rest else ''}"
+        return "\ufeff" + insert(readme[1:], files, links, places)
+    eol, places = "\r\n" if "\r\n" in readme else "\n", places or {}
+    for name, start, end in reversed(blocks(readme)):
+        if name:
+            readme = join(readme[:start], readme[end:], eol)
+    top = {file: svg for file, svg in files.items() if scene_of(file) not in places}
+    new, old = block(top, links).replace("\n", eol), blocks(readme)
+    if old:
+        readme = readme[: old[0][1]] + new + readme[old[0][2] :]
+    else:
+        title = re.search(r"\A\s*(?:<!--.*?-->\s*)*# [^\n]*(?:\n|\Z)", readme, re.S)
+        head, rest = (readme[: title.end()].rstrip("\r\n") + eol * 2, readme[title.end() :]) if title else ("", readme)
+        rest = rest.lstrip("\r\n")
+        readme = f"{head}{new}{eol}{eol + rest if rest else ''}"
+    parts = sections(readme)
+    # De abajo arriba, para que lo insertado no mueva las posiciones que faltan.
+    for spot in sorted(set(places.values()), reverse=True):
+        after = readme[parts[spot][1] :]
+        for scene in reversed([scene_of(file) for file in files if not file.endswith("-mobile.svg") and places.get(scene_of(file)) == spot]):
+            own = {file: svg for file, svg in files.items() if scene_of(file) == scene}
+            after = join(block(own, scene=scene).replace("\n", eol), after, eol)
+        readme = join(readme[: parts[spot][1]], after, eol)
+    return readme
+
+
+def scene_of(file):
+    return file.removesuffix(".svg").removesuffix("-mobile")
+
+
+def join(before, after, eol):
+    """Une con una línea en blanco: así quitar un bloque y volver a ponerlo deja el mismo texto."""
+    after = after.lstrip("\r\n")
+    return before.rstrip("\r\n") + (eol * 2 + after if after else eol)
 
 
 def digest(data):
@@ -66,10 +91,10 @@ def inside(root, relative):
     return path
 
 
-def write(target, readme_name, readme, files, links=(), source=None):
+def write(target, readme_name, readme, files, links=(), source=None, places=None):
     """Si algo falla a mitad, deja todo como estaba. Solo reemplaza o borra lo que el kit generó y nadie ha tocado después."""
     target = Path(target).resolve()
-    final = insert(readme, files, links)
+    final = insert(readme, files, links, places)
     wanted = {name: svg.encode() for name, svg in files.items()}
     wanted |= {f"source/{name}": text.encode() for name, text in (source or {}).items()}
     manifest = inside(target, f"{FOLDER}/{MANIFEST}")

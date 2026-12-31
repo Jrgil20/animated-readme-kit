@@ -13,6 +13,7 @@ from .brief import ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
 from .collect import safe_file, without_block
 from .evidence import contains, contains_code, figures, matched, read_source, readings, values_in
 from .links import anchors, urls
+from .place import TOP, named, sections
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 MAX_ART, MAX_FILE = 40_000, 2_500_000
@@ -59,7 +60,7 @@ SHAPE = {
     "limits": [{"title": str, "detail": str, "evidence": dict}],
     "metrics": [{"label": str, "value": (int, float, str), "before": SIDE, "after": SIDE, "max": (int, float), "unit": str, "note": str, "evidence": dict, "note_evidence": dict}],
     "code": {"title": str, "note": str, "evidence": dict, "before": FRAGMENT, "after": FRAGMENT},
-    "history": {"title": str},
+    "history": {"title": str}, "places": dict,
 }
 OPTIONAL = {"evidence", "note_evidence", "detail", "note", "unit", "max", "value", "before", "after", "mark", "title"}
 TOP_REQUIRED = {"repo", "lang", "accent", "motif", "title", "tagline"}
@@ -186,6 +187,7 @@ def check_brief(brief, repo, gallery=False):
                 problems.append(f"{where}: ningún título del README produce {url}")
         elif url not in urls(own):
             problems.append(f"{where}: {url} no es un enlace https del README")
+    check_places(problems, repo, brief.get("places", {}))
     if "scenes" in brief:
         check_scenes(problems, brief, gallery)
     if figures(brief.get("history", {}).get("title", "")):
@@ -194,6 +196,15 @@ def check_brief(brief, repo, gallery=False):
         check_code(problems, repo, brief["code"])
     if problems:
         raise Rejected(problems)
+
+
+def check_places(problems, repo, places):
+    own = without_block(repo.readme)
+    for scene, title in places.items():
+        if scene not in SCENES[1:] or not isinstance(title, str):
+            problems.append(f"places.{scene}: usa el nombre de una escena, sin `hero`, y el título de su sección")
+        elif title != TOP and (trouble := named(own, title)[1]):
+            problems.append(f"places.{scene}: {trouble}: «{title}». Hay: {', '.join(name for name, _, _ in sections(own))}")
 
 
 def check_scenes(problems, brief, gallery):

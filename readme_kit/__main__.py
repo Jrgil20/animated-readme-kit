@@ -9,8 +9,9 @@ from pathlib import Path
 from . import generate
 from .assemble import write
 from .brief import MOST_SCENES, SCENES, available, draft
-from .collect import FOLDER, collect, from_checkout, parse_slug
+from .collect import FOLDER, collect, from_checkout, parse_slug, without_block
 from .history import buckets, commit_days
+from .place import places, sections
 from .scenes import pick, render
 from .verify import check_art, check_brief, check_files
 
@@ -32,7 +33,10 @@ def build(repo, brief, art, out, gallery=False, source=None):
         check_art(art)
     files = render(brief, repo, art)
     check_files(files)
-    write(out, repo.readme_name, repo.raw, files, brief.get("links", []), source)
+    spots, titles = places(brief, repo, pick(brief, repo)), sections(without_block(repo.readme))
+    write(out, repo.readme_name, repo.raw, files, brief.get("links", []), source, spots)
+    for scene in pick(brief, repo)[1:]:
+        print(f"    {scene} → {titles[spots[scene]][0] if scene in spots else 'junto a la portada'}")
     return files
 
 
