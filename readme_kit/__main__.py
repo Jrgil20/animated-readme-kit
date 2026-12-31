@@ -2,27 +2,53 @@
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 from . import generate
 from .assemble import write
-from .brief import draft
-from .collect import FOLDER, collect, from_checkout
-from .scenes import SCENES, available, pick, render
+from .brief import MOST_SCENES, SCENES, available, draft
+from .collect import FOLDER, collect, from_checkout, parse_slug
+from .history import buckets, commit_days
+from .scenes import pick, render
 from .verify import check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def build(repo, brief, art, out):
-    check_brief(brief, repo)
+# Un dibujo mínimo para ensayar el guion con el espacio real de la portada.
+BLANK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270"></svg>'
+
+
+def dump(brief):
+    return json.dumps(brief, ensure_ascii=False, indent=2) + "\n"
+
+
+def build(repo, brief, art, out, gallery=False, source=None):
+    """`source` es el guion y el dibujo que se guardan junto a las escenas: con ellos se actualiza sin IA."""
+    check_brief(brief, repo, gallery)
     if art:
         check_art(art)
     files = render(brief, repo, art)
     check_files(files)
-    write(out, repo.readme_name, repo.readme, files, brief.get("links", []))
+    write(out, repo.readme_name, repo.readme, files, brief.get("links", []), source)
     return files
+
+
+def usable(brief, repo):
+    """El borrador se deduce con reglas simples: lo que no pase los controles se quita, no detiene el resto."""
+    base = {key: value for key, value in brief.items() if key not in SCENES}
+    kept = dict(base)
+    for name in available(brief)[1:]:
+        try:
+            candidate = {**base, name: brief[name], "scenes": ["hero", name]}
+            check_brief(candidate, repo)
+            render(candidate, repo)
+            kept[name] = brief[name]
+        except ValueError as error:
+            print(f"    {name} queda fuera del borrador: {str(error).splitlines()[0]}")
+    return kept
 
 
 def main(argv=None):
@@ -35,33 +61,46 @@ def main(argv=None):
     parser.add_argument("--no-ai", action="store_true", help="borrador sin IA: guion deducido y fondo de plantilla")
     parser.add_argument("--scenes", help=f"escenas y orden, separadas por comas, o `all`: {', '.join(SCENES)}")
     parser.add_argument("--refresh", metavar="CARPETA", help="regenera sin IA las escenas de un clon que ya las tiene")
+    parser.add_argument("--workflow", action="store_true", help="imprime la acción semanal, fijada a esta versión del kit")
     parser.add_argument("--preview", action="store_true", help="captura las escenas con Chrome o Chromium")
     args = parser.parse_args(argv)
-    if bool(args.repo) == bool(args.refresh):
-        parser.error("indica dueño/repositorio, o --refresh CARPETA")
+    if bool(args.repo) + bool(args.refresh) + args.workflow != 1:
+        parser.error("indica dueño/repositorio, --refresh CARPETA o --workflow")
+    if not args.repo and (args.out or args.into or args.redo or args.no_ai or args.scenes or (args.workflow and args.preview)):
+        parser.error("--refresh solo admite --preview, y --workflow va solo")
+    if args.into and args.out:
+        parser.error("elige --into o --out")
+    if args.into and args.scenes and args.scenes.strip() == "all":
+        parser.error(f"`all` es para el muestrario; un README lleva hasta {MOST_SCENES} escenas")
     try:
-        refresh(args.refresh) if args.refresh else run(args)
+        if args.workflow:
+            workflow()
+        elif args.refresh:
+            refresh(args.refresh, args.preview)
+        else:
+            run(args)
     except (ValueError, RuntimeError, OSError) as error:
         sys.exit(f"Error: {error}")
 
 
 def run(args):
     print("1/5 Leyendo el repositorio")
-    repo = collect(args.repo, ROOT / ".cache")
+    # Con --into se comprueba lo mismo que se va a publicar: la carpeta local, no la copia de GitHub.
+    repo = from_checkout(args.into, parse_slug(args.repo)) if args.into else collect(args.repo, ROOT / ".cache")
     key = repo.slug.replace("/", "__")
     script, drawing = args.briefs / f"{key}.json", args.briefs / f"{key}.svg"
     args.briefs.mkdir(parents=True, exist_ok=True)
 
     print("2/5 Guion")
     if args.no_ai:
-        brief, art = draft(repo), None
+        brief, art = usable(draft(repo), repo), None
     else:
         if script.exists() and not args.redo:
             brief = json.loads(script.read_text(encoding="utf-8"))
         else:
             need_ai()
-            brief = generate.write_brief(repo, lambda candidate: render(candidate, repo))
-            script.write_text(json.dumps(brief, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            brief = generate.write_brief(repo, lambda candidate: render(candidate, repo, BLANK))
+            script.write_text(dump(brief), encoding="utf-8")
         print("3/5 Ilustración")
         if drawing.exists() and not args.redo:
             art = drawing.read_text(encoding="utf-8")
@@ -71,26 +110,22 @@ def run(args):
             drawing.write_text(art + "\n", encoding="utf-8")
 
     print("4/5 Escenas y controles")
+    gallery = False
     if args.scenes:
         asked = [name.strip() for name in args.scenes.split(",") if name.strip()]
-        if "history" in asked or asked == ["all"]:
+        gallery = asked == ["all"]
+        if gallery:
+            try:
+                buckets(commit_days(repo.path))
+                brief.setdefault("history", {})
+            except ValueError as error:
+                print(f"    history queda fuera: {error}")
+        elif "history" in asked:
             brief.setdefault("history", {})
-        brief["scenes"] = available(brief) if asked == ["all"] else ["hero", *(name for name in asked if name != "hero")]
+        brief["scenes"] = available(brief) if gallery else ["hero", *(name for name in asked if name != "hero")]
     out = Path(args.into or args.out or ROOT / "out" / key)
-    if args.into and not (out / ".git").exists():
-        raise ValueError(f"{out} no es un clon de git")
-    if args.into:
-        # Se respeta el README local, que puede tener cambios sin subir.
-        local = out / repo.readme_name
-        repo.readme = local.read_text(encoding="utf-8") if local.exists() else f"# {repo.name}\n"
-    files = build(repo, brief, art, out)
-    if args.into:
-        # El guion y el dibujo viajan con el proyecto: así se puede actualizar sin IA.
-        source = out / FOLDER / "source"
-        source.mkdir(parents=True, exist_ok=True)
-        (source / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        if art:
-            (source / "art.svg").write_text(art.strip() + "\n", encoding="utf-8")
+    source = {"brief.json": dump(brief), **({"art.svg": art.strip() + "\n"} if art else {})} if args.into else None
+    files = build(repo, brief, art, out, gallery, source)
     print(f"5/5 README listo en {out / repo.readme_name}")
     for name, svg in files.items():
         print(f"    {name:<22} {len(svg.encode()) / 1024:>7.1f} KB")
@@ -99,23 +134,37 @@ def run(args):
         print(f"    Disponibles y no usadas: {', '.join(left)} (--scenes para cambiarlas)")
     print(f"    Fuente: {repo.slug}@{repo.commit[:7]}")
     if args.preview:
-        from .preview import preview
-
-        for path in preview(files, out / "preview"):
-            print(f"    {path}")
+        look(files, out if not args.into else ROOT / "out" / key)
 
 
-def refresh(folder):
+def look(files, out):
+    from .preview import preview
+
+    for path in preview(files, out / "preview"):
+        print(f"    {path}")
+
+
+def refresh(folder, show=False):
     """Sin IA: vuelve a comprobar las citas contra el README de hoy y redibuja. Si algo ya no es cierto, falla."""
     folder = Path(folder)
     source = folder / FOLDER / "source"
     if not (source / "brief.json").exists():
         raise ValueError(f"{source} no tiene guion; genera antes el README con --into")
     repo = from_checkout(folder)
-    brief = json.loads((source / "brief.json").read_text(encoding="utf-8"))
-    art = source / "art.svg"
-    build(repo, brief, art.read_text(encoding="utf-8") if art.exists() else None, folder)
+    # Se leen tal cual: aquí son la entrada, y se pueden editar a mano.
+    kept = {name: (source / name).read_text(encoding="utf-8") for name in ("brief.json", "art.svg") if (source / name).exists()}
+    files = build(repo, json.loads(kept["brief.json"]), kept.get("art.svg"), folder, source=kept)
     print(f"Escenas al día: {repo.slug}@{repo.commit[:7]}")
+    if show:
+        look(files, ROOT / "out" / repo.slug.replace("/", "__"))
+
+
+def workflow():
+    """La plantilla no trae versión: fijarla aquí evita depender de lo que cambie después en el kit."""
+    done = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError("el kit no es un clon de git; pon a mano en la plantilla el commit que uses")
+    print((ROOT / "templates/readme-animado.yml").read_text(encoding="utf-8").replace("COMMIT_DEL_KIT", done.stdout.strip()), end="")
 
 
 def need_ai():

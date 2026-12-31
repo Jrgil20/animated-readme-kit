@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,7 +13,6 @@ from pathlib import Path
 SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
 START, END = "<!-- animated-readme:start -->", "<!-- animated-readme:end -->"
 FOLDER = "assets/readme"
-TEST_FILE = re.compile(r"(\.test\.|\.spec\.|_test\.|(^|/)test_)")
 
 
 @dataclass
@@ -25,7 +25,6 @@ class Repo:
     languages: dict = field(default_factory=dict)
     readme: str = ""
     readme_name: str = "README.md"
-    tests: int = 0
 
     @property
     def name(self):
@@ -49,12 +48,41 @@ def safe_file(root, relative):
     return target if target.is_file() else None
 
 
+def split_block(readme):
+    """(antes, después) del bloque del kit, o None si no hay. Las marcas dentro de un ejemplo de código no cuentan."""
+    found, fence, at = [], None, 0
+    for line in readme.splitlines(keepends=True):
+        opening = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if opening and (fence is None or opening[1].startswith(fence)):
+            fence = None if fence else opening[1]
+        elif fence is None and line.strip() in (START, END):
+            found.append((line.strip(), at, at + len(line.rstrip("\r\n"))))
+        at += len(line)
+    if not found:
+        return None
+    if [mark for mark, _, _ in found] != [START, END]:
+        raise ValueError("las marcas animated-readme del README están incompletas, repetidas o al revés; déjalas en una sola pareja")
+    return readme[: found[0][1]], readme[found[1][2] :]
+
+
 def without_block(readme):
     """El README sin lo que insertó el kit: una escena no puede ser la prueba de sí misma."""
-    if START in readme and END in readme:
-        before, rest = readme.split(START, 1)
-        return before + rest.split(END, 1)[1]
-    return readme
+    parts = split_block(readme)
+    return "".join(parts) if parts else readme
+
+
+class SameHost(urllib.request.HTTPRedirectHandler):
+    """Una redirección a otro servidor se llevaría la clave en la cabecera."""
+
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        old, new = urllib.parse.urlsplit(request.full_url), urllib.parse.urlsplit(newurl)
+        if (old.scheme, old.netloc) != (new.scheme, new.netloc):
+            raise RuntimeError(f"{old.netloc} redirige a otro servidor ({new.netloc}); no se siguió para no entregarle la clave")
+        return super().redirect_request(request, fp, code, msg, headers, newurl)
+
+
+def open_url(request, timeout):
+    return urllib.request.build_opener(SameHost).open(request, timeout=timeout)
 
 
 def _run(*args, **kwargs):
@@ -72,16 +100,30 @@ def api(path):
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     request = urllib.request.Request(f"https://api.github.com/{path}", headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with open_url(request, 30) as response:
         return json.load(response)
+
+
+def find_readme(path):
+    """El README de la carpeta de trabajo, esté o no añadido a git."""
+    names = sorted(p.name for p in Path(path).iterdir() if p.is_file() and p.name.lower().split(".")[0] == "readme")
+    markdown = [name for name in names if name.lower() == "readme.md"]
+    if len(markdown) > 1:
+        raise ValueError(f"hay más de un README: {', '.join(markdown)}; deja uno")
+    if not markdown and names:
+        raise ValueError(f"el README es {names[0]} y el kit solo trabaja con Markdown; conviértelo a README.md")
+    return markdown[0] if markdown else None
 
 
 def inspect(slug, path, meta=None, languages=None):
     """Arma los hechos a partir de un clon que ya existe."""
-    path = Path(path)
-    files = _run("git", "-C", str(path), "ls-files").splitlines()
-    name = next((f for f in files if f.lower() == "readme.md"), None)
+    path = Path(path).resolve()
+    if subprocess.run(["git", "-C", str(path), "rev-parse", "--verify", "--quiet", "HEAD"], capture_output=True).returncode:
+        raise ValueError(f"{slug} no tiene commits todavía; haz el primero y vuelve a intentarlo")
+    name = find_readme(path)
     readme_file = safe_file(path, name) if name else None
+    if name and readme_file is None:
+        raise ValueError(f"{name} es un enlace que sale del repositorio")
     meta = meta or {}
     return Repo(
         slug=slug,
@@ -92,15 +134,23 @@ def inspect(slug, path, meta=None, languages=None):
         languages=languages or {},
         readme=readme_file.read_text(encoding="utf-8", errors="replace") if readme_file else "",
         readme_name=name or "README.md",
-        tests=sum(bool(TEST_FILE.search(f)) for f in files),
     )
 
 
-def from_checkout(path):
-    """Los mismos hechos, a partir de la carpeta de trabajo de quien ejecuta el kit."""
+def from_checkout(path, expected=None):
+    """Los mismos hechos, a partir de la carpeta donde se va a escribir."""
     path = Path(path).resolve()
-    slug = os.environ.get("GITHUB_REPOSITORY") or parse_slug(_run("git", "-C", str(path), "remote", "get-url", "origin"))
-    return inspect(slug, path, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))
+    if not (path / ".git").exists():
+        raise ValueError(f"{path} no es un clon de git")
+    slug = None if expected else os.environ.get("GITHUB_REPOSITORY")
+    if not slug:
+        remote = subprocess.run(["git", "-C", str(path), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+        if not remote and not expected:
+            raise ValueError(f"{path} no tiene remoto `origin`: no se sabe de qué repositorio es")
+        slug = parse_slug(remote) if remote else expected
+    if expected and slug.casefold() != expected.casefold():
+        raise ValueError(f"{path} es un clon de {slug}, no de {expected}")
+    return inspect(expected or slug, path, api(f"repos/{slug}"), api(f"repos/{slug}/languages"))
 
 
 def collect(value, cache):

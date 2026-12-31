@@ -12,7 +12,10 @@ from .verify import Rejected
 CHROME = ["google-chrome", "chromium", "chromium-browser", "google-chrome-stable", "chrome"]
 MEASURE = """
 const bad=[];document.querySelectorAll('svg').forEach(s=>{if(s.parentElement.closest('svg'))return;const f=s.getBoundingClientRect();
-s.querySelectorAll('text').forEach(t=>{const r=t.getBoundingClientRect();if(r.width&&(r.left<f.left+2||r.right>f.right-2||r.bottom>f.bottom||r.top<f.top))bad.push(s.id+': '+t.textContent.slice(0,60))})});
+s.querySelectorAll('text').forEach(t=>{const r=t.getBoundingClientRect();if(r.width&&(r.left<f.left+2||r.right>f.right-2||r.bottom>f.bottom||r.top<f.top))bad.push(s.id+': texto cortado: '+t.textContent.slice(0,60))});
+const seen=[...s.querySelectorAll('text:not(.key)')].filter(t=>t.checkVisibility({opacityProperty:true})).map(t=>[t,t.getBoundingClientRect()]).filter(([,r])=>r.width);
+seen.forEach(([a,p],i)=>seen.slice(i+1).forEach(([b,q])=>{const x=Math.min(p.right,q.right)-Math.max(p.left,q.left),y=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);
+if(x>2&&y>6)bad.push(s.id+': textos encimados: '+a.textContent.slice(0,40)+' / '+b.textContent.slice(0,40))}))});
 """
 
 
@@ -72,5 +75,5 @@ def preview(files, folder, moments=(0.6, 3, 6.5)):
                 raise RuntimeError("Chrome no pudo medir la escena")
             problems += json.loads(found.group(1).replace("&quot;", '"').replace("&amp;", "&"))
     if problems:
-        raise Rejected([f"Texto fuera de la imagen en {problem}" for problem in dict.fromkeys(problems)])
+        raise Rejected([problem for problem in dict.fromkeys(problems)])
     return shots

@@ -9,6 +9,9 @@ import zlib
 
 ACCENTS = ["blue", "cyan", "violet", "amber", "green"]
 MOTIFS = ["orbita", "senal", "blueprint"]
+SCENES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
+DEMOS = ["code", "terminal", "tour"]
+MOST_SCENES = 4
 IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)")
 HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.I)
 NOT_A_SCREENSHOT = re.compile(r"logo|icon|badge|shield|banner|avatar|favicon", re.I)
@@ -29,6 +32,17 @@ def without_code(markdown):
     return re.sub(r"^(```|~~~).*?^\1\s*$", "", markdown, flags=re.S | re.M)
 
 
+def available(brief):
+    return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+
+
+def shown_images(markdown):
+    """Rutas locales de las imágenes que el README enseña de verdad, no las que solo menciona."""
+    text = without_code(markdown)
+    found = [src for _, src in IMAGE.findall(text)] + re.findall(r"""<img\b[^>]*?\bsrc=["']([^"']+)["']""", text, re.I)
+    return {re.sub(r"^\./|^/", "", src.split("?")[0]) for src in found}
+
+
 def shorten(text, limit):
     if len(text) <= limit:
         return text
@@ -40,7 +54,10 @@ def shorten(text, limit):
 
 def language(markdown):
     text = without_code(markdown)
-    return "es" if len(SPANISH.findall(text)) > len(ENGLISH.findall(text)) else "en"
+    spanish, english = len(SPANISH.findall(text)), len(ENGLISH.findall(text))
+    if spanish == english:
+        return "es" if re.search(r"[áéíóúñ¿¡]", text, re.I) else "en"
+    return "es" if spanish > english else "en"
 
 
 def first_paragraph(markdown):
@@ -55,6 +72,7 @@ def first_paragraph(markdown):
 
 
 def screenshots(markdown, limit=5):
+    markdown = without_code(markdown)
     found = [(alt, src) for alt, src in IMAGE.findall(markdown)]
     for tag in HTML_IMAGE.findall(markdown):
         src = re.search(r'src="([^"]+)"', tag)
@@ -79,6 +97,10 @@ def commands(markdown, name, limit=4):
             line = re.sub(r"\s{2,}#.*$", "", raw).strip().removeprefix("$ ")
             if line and not line.startswith("#") and not line.endswith("\\") and len(line) <= 72:
                 lines.append({"text": line, "evidence": {"file": name, "quote": line}})
+        block_quote = plain(block)
+        for item in lines:
+            if len(item["text"]) < 4:
+                item["evidence"]["quote"] = block_quote
         if len(lines) >= 2:
             return lines[:limit]
     return []
@@ -89,8 +111,8 @@ def flow(markdown, name):
     for raw in markdown.splitlines():
         text = plain(raw.strip().lstrip("-> "))
         parts = [part.strip(" .:;") for part in re.split(r"\s*(?:→|-->|=>)\s*", text)]
-        if 3 <= len(parts) <= 6 and all(2 <= len(part) <= 34 for part in parts):
-            return [{"title": part, "evidence": {"file": name, "quote": part}} for part in parts]
+        if 3 <= len(parts) <= 5 and all(2 <= len(part) <= 34 for part in parts):
+            return [{"title": part, "evidence": {"file": name, "quote": text}} for part in parts]
     return []
 
 
@@ -107,10 +129,10 @@ def draft(repo):
         "lang": language(repo.readme),
         "accent": ACCENTS[seed % len(ACCENTS)],
         "motif": MOTIFS[seed // 7 % len(MOTIFS)],
-        "title": repo.name,
+        "title": shorten(repo.name, 40),
         "tagline": tagline,
         "tour": shots,
-        "terminal": [] if shots else commands(repo.readme, repo.readme_name),
+        "terminal": commands(repo.readme, repo.readme_name),
         "flow": flow(without_code(repo.readme), repo.readme_name),
         "metrics": [],
     }

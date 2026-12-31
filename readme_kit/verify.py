@@ -2,15 +2,16 @@
 
 - Cada afirmación apunta a un archivo del repositorio y a una cita que existe allí.
 - Cada número que se muestra aparece en su cita.
-- El SVG solo usa elementos y atributos de una lista permitida.
+- El SVG solo usa elementos, atributos, propiedades y funciones de una lista permitida.
 """
 
-import json
 import re
 import xml.etree.ElementTree as ET
+from decimal import Decimal
 
-from .brief import ACCENTS, MOTIFS, plain
-from .collect import FOLDER, safe_file, without_block
+from .brief import ACCENTS, DEMOS, MOST_SCENES, MOTIFS, SCENES, available, plain
+from .collect import safe_file, without_block
+from .evidence import contains_code, figures, matched, read_source, readings, values_in
 from .links import anchors, urls
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
@@ -28,9 +29,13 @@ ATTRIBUTES = set(
     "vector-effect paint-order visibility preserveAspectRatio".split()
 )
 FORBIDDEN_CSS = re.compile(r"@import|@font-face|expression\s*\(|javascript:|\\|behavior\s*:|-moz-binding|<", re.I)
+FUNCTIONS = set("url var calc translate translatex translatey scale scalex scaley rotate skewx skewy matrix cubic-bezier steps rgb rgba hsl hsla".split())
+PROPERTIES = set(
+    "transform transform-origin transform-box opacity fill stroke fill-opacity stroke-opacity stroke-width stroke-linecap stroke-linejoin "
+    "stroke-dasharray stroke-dashoffset stop-color stop-opacity visibility display color animation animation-name animation-duration "
+    "animation-delay animation-timing-function animation-iteration-count animation-direction animation-fill-mode".split()
+)
 URL = re.compile(r"url\s*\(\s*['\"]?\s*([^)'\"\s]*)", re.I)
-NAMES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
-NUMBER = re.compile(r"(?<!\d)(?![23]D\b)\d+(?:[.,]\d+)*")  # «2D» y «3D» no son cifras
 
 
 class Rejected(ValueError):
@@ -42,219 +47,220 @@ class Rejected(ValueError):
 
 
 # ------------------------------- GUION --------------------------------
-def readings(token):
-    """«10.900» puede ser 10900 o 10.9 según el idioma: se aceptan ambas lecturas."""
-    values = {float(re.sub(r"[.,]", "", token))}
-    for decimal, thousands in ((".", ","), (",", ".")):
-        try:
-            values.add(float(token.replace(thousands, "").replace(decimal, ".")))
-        except ValueError:
-            pass
-    return values
+CLAIM = {"text": str, "evidence": dict}
+SIDE = {"label": str, "value": (int, float)}
+FRAGMENT = {"label": str, "file": str, "code": str, "mark": list}
+SHAPE = {
+    "repo": str, "lang": str, "accent": str, "motif": str, "title": str, "scenes": [str], "tagline": CLAIM, "badge": CLAIM,
+    "tour": [{"image": str, "caption": str, "evidence": dict}],
+    "links": [{"text": str, "url": str}],
+    "terminal": [CLAIM],
+    "flow": [{"title": str, "detail": str, "evidence": dict}],
+    "limits": [{"title": str, "detail": str, "evidence": dict}],
+    "metrics": [{"label": str, "value": (int, float, str), "before": SIDE, "after": SIDE, "max": (int, float), "unit": str, "note": str, "evidence": dict, "note_evidence": dict}],
+    "code": {"title": str, "note": str, "evidence": dict, "before": FRAGMENT, "after": FRAGMENT},
+    "history": {"title": str},
+}
+OPTIONAL = {"evidence", "note_evidence", "detail", "note", "unit", "max", "value", "before", "after", "mark", "title"}
+TOP_REQUIRED = {"repo", "lang", "accent", "motif", "title", "tagline"}
 
 
-def numbers(text):
-    return [readings(token) for token in NUMBER.findall(text)]
+def check_shape(value, shape, where, problems):
+    """Tipos y campos. Un `null` en un campo opcional equivale a no ponerlo."""
+    if isinstance(shape, dict):
+        if not isinstance(value, dict):
+            problems.append(f"{where}: debe ser un objeto")
+            return
+        for key in [key for key, item in value.items() if item is None]:
+            del value[key]
+        for key in sorted(set(map(str, value)) - set(shape)):
+            problems.append(f"{where}: campo desconocido `{key}`")
+        for key, kind in shape.items():
+            path = f"{where}.{key}" if where != "guion" else key
+            if key in value:
+                check_shape(value[key], kind, path, problems)
+            elif (where == "guion" and key in TOP_REQUIRED) or (where != "guion" and key not in OPTIONAL):
+                problems.append(f"{where}: falta `{key}`")
+    elif isinstance(shape, list):
+        if not isinstance(value, list):
+            problems.append(f"{where}: debe ser una lista")
+            return
+        for i, item in enumerate(value):
+            check_shape(item, shape[0], f"{where}[{i}]", problems)
+    elif shape is dict or shape is list:
+        if not isinstance(value, shape):
+            problems.append(f"{where}: debe ser {'un objeto' if shape is dict else 'una lista'}")
+    elif not isinstance(value, shape) or isinstance(value, bool) or value != value or value in (float("inf"), float("-inf")):
+        problems.append(f"{where}: debe ser {'texto' if shape is str else 'un número'}")
+    elif isinstance(value, str) and (not value.strip() or re.search(r"[\x00-\x08\x0b-\x1f\x7f]", value)):
+        problems.append(f"{where}: está vacío o lleva caracteres de control")
 
 
-def normal(text):
-    return plain(text).casefold()
-
-
-def check_claim(problems, repo, where, shown, evidence):
-    if not isinstance(evidence, dict):
+def check_claim(problems, repo, where, shown, evidence, values=()):
+    if not evidence:
         problems.append(f"{where}: falta `evidence` con `file` y `quote`")
         return
     if evidence.get("source") == "github":
+        # Solo sirve la descripción del repositorio, y solo para repetirla.
+        text = plain(shown).rstrip("…").casefold()
+        if where != "tagline" or not text or text not in {plain(repo.name).casefold()} and not plain(repo.description).casefold().startswith(text):
+            problems.append(f"{where}: `source: github` solo sirve en `tagline` para copiar la descripción del repositorio")
         return
     quote, name = evidence.get("quote"), evidence.get("file")
-    if not isinstance(quote, str) or not isinstance(name, str) or len(quote.strip()) < 4:
-        problems.append(f"{where}: `evidence` necesita `file` y una `quote` de 4 caracteres o más")
+    if not isinstance(quote, str) or not isinstance(name, str):
+        problems.append(f"{where}: `evidence` necesita `file` y `quote`")
         return
-    path = safe_file(repo.path, name)
-    if path is None:
-        problems.append(f"{where}: no existe el archivo {name}")
+    source, trouble = read_source(repo, name)
+    if trouble:
+        problems.append(f"{where}: {trouble}")
         return
-    if path.is_relative_to((repo.path / FOLDER).resolve()):
-        problems.append(f"{where}: {FOLDER}/ lo genera este kit y no sirve como fuente")
+    seen = matched(source, quote)
+    if seen is None:
+        problems.append(f"{where}: la cita no aparece en {name}, o tiene menos de 4 caracteres legibles: «{quote}»")
         return
-    source = without_block(path.read_text(encoding="utf-8", errors="replace"))
-    # También en crudo: `plain` quita las imágenes y con ellas su texto alternativo.
-    if normal(quote) not in normal(source) and " ".join(quote.split()).casefold() not in " ".join(source.split()).casefold():
-        problems.append(f"{where}: la cita no aparece en {name}: «{quote}»")
-        return
-    available = set().union(*numbers(quote)) if numbers(quote) else set()
+    known = values_in(seen)
     # El propio nombre del proyecto puede llevar cifras, como «mus3o».
-    shown = re.sub(re.escape(repo.slug.split("/")[1]), "", shown, flags=re.I)
-    for token in NUMBER.findall(shown):
-        if not readings(token) & available:
+    for token in figures(re.sub(re.escape(repo.name), "", shown, flags=re.I)):
+        if not readings(token) & known:
             problems.append(f"{where}: el número {token} no está en la cita «{quote}»")
+    for value in values:
+        if Decimal(str(value)) not in known:
+            problems.append(f"{where}: el número {value} no está en la cita «{quote}»")
 
 
-def check_brief(brief, repo):
+def check_name(problems, repo, where, text):
+    """Nombres y rótulos sin cita propia: si traen cifras, deben estar escritos así en el README."""
+    rest = re.sub(re.escape(repo.name), "", text, flags=re.I)
+    if figures(rest) and plain(text).casefold() not in plain(without_block(repo.readme)).casefold():
+        problems.append(f"{where}: «{text}» lleva una cifra y no aparece así en el README")
+
+
+def check_brief(brief, repo, gallery=False):
+    """`gallery` levanta el tope de escenas para generar el muestrario completo."""
     problems = []
-    if not isinstance(brief, dict):
-        raise Rejected(["El guion debe ser un objeto JSON"])
-    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links", "history", "scenes"}
-    for key in sorted(set(brief) - known):
-        problems.append(f"Campo desconocido: {key}")
-    if brief.get("repo") != repo.slug:
+    check_shape(brief, SHAPE, "guion", problems)
+    if problems:
+        raise Rejected(problems)
+    if brief["repo"] != repo.slug:
         problems.append(f"`repo` debe ser {repo.slug}")
     for key, options in (("lang", ["es", "en"]), ("accent", ACCENTS), ("motif", MOTIFS)):
-        if brief.get(key) not in options:
+        if brief[key] not in options:
             problems.append(f"`{key}` debe ser uno de {options}")
-    if not isinstance(brief.get("title"), str) or not 1 <= len(brief["title"]) <= 40:
+    if len(brief["title"]) > 40:
         problems.append("`title` debe tener entre 1 y 40 caracteres")
-
-    def text_of(item, key, where):
-        if not isinstance(item, dict) or not isinstance(item.get(key), str) or not item[key].strip():
-            problems.append(f"{where}: falta `{key}`")
-            return ""
-        return item[key]
-
+    check_name(problems, repo, "title", brief["title"])
     for key in ("tagline", "badge"):
-        if key in brief or key == "tagline":
-            item = brief.get(key)
-            shown = text_of(item, "text", key)
-            if shown:
-                check_claim(problems, repo, key, shown, item.get("evidence"))
-    limits = {"tour": (0, 7), "terminal": (0, 5), "flow": (0, 5), "metrics": (0, 6), "limits": (0, 6), "links": (0, 5)}
-    lists = {}
-    for key, (low, high) in limits.items():
-        items = brief.get(key, [])
-        if not isinstance(items, list) or not low <= len(items) <= high:
-            problems.append(f"`{key}` debe ser una lista de hasta {high} elementos")
-            items = []
-        lists[key] = items
-    if lists["flow"] and len(lists["flow"]) < 3:
+        if key in brief:
+            check_claim(problems, repo, key, brief[key]["text"], brief[key].get("evidence"))
+    for key, most in {"tour": 7, "terminal": 5, "flow": 5, "metrics": 6, "limits": 6, "links": 5}.items():
+        if len(brief.get(key, [])) > most:
+            problems.append(f"`{key}` admite hasta {most} elementos")
+    if 0 < len(brief.get("flow", [])) < 3:
         problems.append("`flow` necesita entre 3 y 5 pasos, o ninguno")
-    for i, item in enumerate(lists["tour"]):
-        where = f"tour[{i}]"
-        text_of(item, "caption", where)
-        image = text_of(item, "image", where)
-        path = safe_file(repo.path, image) if image else None
-        if image and path is None:
-            problems.append(f"{where}: no existe la imagen {image}")
-        elif path and path.read_bytes()[:40].startswith(b"version https://git-lfs"):
-            problems.append(f"{where}: {image} está en Git LFS y no se descargó; elige otra")
+    for i, item in enumerate(brief.get("tour", [])):
+        where, path = f"tour[{i}]", safe_file(repo.path, item["image"])
+        if path is None:
+            problems.append(f"{where}: no existe la imagen {item['image']}")
+        elif path.read_bytes()[:40].startswith(b"version https://git-lfs"):
+            problems.append(f"{where}: {item['image']} está en Git LFS y no se descargó; elige otra")
         # La leyenda describe una imagen, pero si trae cifras deben tener fuente.
-        if isinstance(item, dict) and (item.get("evidence") or NUMBER.search(str(item.get("caption", "")))):
-            alt = item.get("evidence") or {"file": repo.readme_name, "quote": item.get("caption", "")}
-            check_claim(problems, repo, where, str(item.get("caption", "")), alt)
+        if item.get("evidence") or figures(item["caption"]):
+            check_claim(problems, repo, where, item["caption"], item.get("evidence") or {"file": repo.readme_name, "quote": item["caption"]})
     for key, field in (("terminal", "text"), ("flow", "title"), ("limits", "title")):
-        for i, item in enumerate(lists[key]):
-            shown = text_of(item, field, f"{key}[{i}]")
-            if shown:
-                check_claim(problems, repo, f"{key}[{i}]", f"{shown} {item.get('detail', '')}", item.get("evidence"))
-    for i, item in enumerate(lists["metrics"]):
-        where = f"metrics[{i}]"
-        shown = text_of(item, "label", where)
-        if not shown:
-            continue
-        if "value" in item:
-            values = [item["value"]]
-        elif all(isinstance(item.get(side), dict) for side in ("before", "after")):
-            values = [item[side].get("value") for side in ("before", "after")]
-            for side in ("before", "after"):
-                text_of(item[side], "label", f"{where}.{side}")
-            if any(not isinstance(item[side].get("label"), str) for side in ("before", "after")):
-                continue
-            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 for v in values):
-                problems.append(f"{where}: `before.value` y `after.value` deben ser números")
-                continue
-            top = item.get("max") or max(values)
-            if not isinstance(top, (int, float)) or top <= 0 or top < max(values):
-                problems.append(f"{where}: `max` debe ser mayor o igual que los valores")
-                continue
-            if item.get("max"):
-                values.append(item["max"])
-        else:
-            problems.append(f"{where}: usa `value`, o bien `before` y `after`")
-            continue
-        note = item.get("note", "")
-        if note and item.get("note_evidence"):
-            check_claim(problems, repo, f"{where}.note", note, item["note_evidence"])
-            note = ""
-        named = [str(item.get("unit", ""))] + [str(item[side]["label"]) for side in ("before", "after") if side in item]
-        described = " ".join([shown, note, *named, *(f"{v:g}" if isinstance(v, (int, float)) else str(v) for v in values)])
-        check_claim(problems, repo, where, described, item.get("evidence"))
-    for i, item in enumerate(lists["links"]):
-        where = f"links[{i}]"
-        text, url = text_of(item, "text", where), text_of(item, "url", where)
-        if len(text) > 24:
+        for i, item in enumerate(brief.get(key, [])):
+            if field not in item:
+                problems.append(f"{key}[{i}]: falta `{field}`")
+            else:
+                check_claim(problems, repo, f"{key}[{i}]", f"{item[field]} {item.get('detail', '')}", item.get("evidence"))
+    for i, item in enumerate(brief.get("metrics", [])):
+        check_metric(problems, repo, f"metrics[{i}]", item)
+    for i, item in enumerate(brief.get("links", [])):
+        where, url = f"links[{i}]", item["url"]
+        if len(item["text"]) > 24:
             problems.append(f"{where}: el texto del enlace pasa de 24 caracteres")
+        check_name(problems, repo, where, item["text"])
+        own = without_block(repo.readme)
         if url.startswith("#"):
-            if url[1:] not in anchors(repo.readme):
+            if url[1:] not in anchors(own):
                 problems.append(f"{where}: ningún título del README produce {url}")
-        elif url and (not url.startswith("https://") or url not in urls(repo.readme)):
+        elif url not in urls(own):
             problems.append(f"{where}: {url} no es un enlace https del README")
-    scenes = brief.get("scenes")
-    if scenes is not None:
-        have = [name for name in NAMES if name == "hero" or brief.get(name) not in (None, [])]
-        if not isinstance(scenes, list) or not scenes or scenes[0] != "hero" or len(set(map(str, scenes))) != len(scenes):
-            problems.append("`scenes` es una lista sin repetir que empieza por `hero`")
-        else:
-            problems += [f"`scenes` pide {name}, pero el guion no la tiene; hay: {', '.join(have)}" for name in scenes if name not in have]
-    story = brief.get("history")
-    if story is not None and (not isinstance(story, dict) or set(story) - {"title"} or not isinstance(story.get("title", ""), str)):
-        problems.append("`history` es un objeto con `title` opcional; las cifras las calcula el código")
-    elif story and NUMBER.search(story.get("title", "")):
+    if "scenes" in brief:
+        check_scenes(problems, brief, gallery)
+    if figures(brief.get("history", {}).get("title", "")):
         problems.append("`history.title` no lleva cifras: las calcula el código a partir de git")
-    if brief.get("code") is not None:
-        check_code(problems, repo, brief["code"], text_of)
+    if "code" in brief:
+        check_code(problems, repo, brief["code"])
     if problems:
         raise Rejected(problems)
 
 
-def strings(value):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, (list, dict)):
-        for child in value.values() if isinstance(value, dict) else value:
-            yield from strings(child)
+def check_scenes(problems, brief, gallery):
+    scenes, have = brief["scenes"], available(brief)
+    if not scenes or scenes[0] != "hero" or len(set(scenes)) != len(scenes):
+        problems.append("`scenes` es una lista sin repetir que empieza por `hero`")
+    problems += [f"`scenes` pide {name}, pero el guion no la tiene; hay: {', '.join(have)}" for name in scenes if name not in have]
+    demos = [name for name in scenes if name in DEMOS]
+    if not gallery and len(scenes) > MOST_SCENES:
+        problems.append(f"`scenes` admite hasta {MOST_SCENES}: elige las que mejor expliquen el proyecto")
+    if not gallery and len(demos) > 1:
+        problems.append(f"`scenes` lleva una sola demostración; elige entre {', '.join(demos)}")
 
 
-def contains_code(path, code):
-    """El fragmento debe ser continuo y exacto. En JSON y JSONL se busca en el texto ya decodificado."""
-    source = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
-    if code in source:
-        return True
-    try:
-        if path.suffix == ".json":
-            return any(code in text for text in strings(json.loads(source)))
-        if path.suffix == ".jsonl":
-            return any(code in text for line in source.splitlines() if line.strip() for text in strings(json.loads(line)))
-    except ValueError:
-        pass
-    return False
-
-
-def check_code(problems, repo, item, text_of):
-    title = text_of(item, "title", "code")
-    if not isinstance(item, dict):
+def check_metric(problems, repo, where, item):
+    if ("value" in item) == ("before" in item or "after" in item):
+        problems.append(f"{where}: usa `value`, o bien `before` y `after`, no ambos")
         return
-    if title or item.get("note"):
-        check_claim(problems, repo, "code", f"{title} {item.get('note', '')}", item.get("evidence"))
+    values, named = [], [item.get("unit", "")]
+    if "value" in item:
+        if isinstance(item["value"], str):
+            named.append(item["value"])
+        else:
+            values.append(item["value"])
+        if "max" in item:
+            problems.append(f"{where}: `max` solo vale con `before` y `after`")
+    elif "before" not in item or "after" not in item:
+        problems.append(f"{where}: faltan `before` o `after`")
+        return
+    else:
+        values = [item[side]["value"] for side in ("before", "after")]
+        named += [item[side]["label"] for side in ("before", "after")]
+        if min(values) < 0 or item.get("max", max(values)) < max(values) or item.get("max", max(values)) <= 0:
+            problems.append(f"{where}: los valores van de 0 a `max`")
+        if "max" in item:
+            values.append(item["max"])
+    note = item.get("note", "")
+    if note and item.get("note_evidence"):
+        check_claim(problems, repo, f"{where}.note", note, item["note_evidence"])
+        note = ""
+    check_claim(problems, repo, where, " ".join([item["label"], note, *named]), item.get("evidence"), values)
+
+
+def check_code(problems, repo, item):
+    if "title" not in item or "before" not in item or "after" not in item:
+        problems.append("code: necesita `title`, `before` y `after`")
+        return
+    labels = " ".join(item[side]["label"] for side in ("before", "after"))
+    check_claim(problems, repo, "code", f"{item['title']} {item.get('note', '')} {labels}", item.get("evidence"))
     for side in ("before", "after"):
-        where, block = f"code.{side}", item.get(side)
-        text_of(block, "label", where)
-        code, name = text_of(block, "code", where), text_of(block, "file", where)
-        if not code or not name:
-            continue
-        lines = code.split("\n")
+        where, block = f"code.{side}", item[side]
+        lines = block["code"].split("\n")
         if len(lines) > 16:
             problems.append(f"{where}: máximo 16 líneas; elige un fragmento más corto")
-        if not all(isinstance(n, int) and 1 <= n <= len(lines) for n in block.get("mark", [])):
+        if not all(type(n) is int and 1 <= n <= len(lines) for n in block.get("mark", [])):
             problems.append(f"{where}: `mark` lleva números de línea del fragmento")
-        path = safe_file(repo.path, name)
-        if path is None:
-            problems.append(f"{where}: no existe el archivo {name}")
-        elif not contains_code(path, code):
-            problems.append(f"{where}: el fragmento no está tal cual en {name}")
+        source, trouble = read_source(repo, block["file"])
+        if trouble:
+            problems.append(f"{where}: {trouble}")
+        elif not contains_code(source, block["file"], block["code"]):
+            problems.append(f"{where}: el fragmento no está tal cual en {block['file']}")
 
 
 # -------------------------------- SVG ---------------------------------
 def _css(problems, text, where):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    for name in sorted({name.lower() for name in re.findall(r"([\w-]+)\(", text)} - FUNCTIONS):
+        problems.append(f"{where}: función CSS no permitida: {name}()")
     if FORBIDDEN_CSS.search(text):
         problems.append(f"{where}: CSS no permitido (@import, @font-face, escapes o JavaScript)")
     for target in URL.findall(text):
@@ -311,6 +317,11 @@ def check_art(text):
     if root.tag != f"{SVG_NS}svg" or root.get("viewBox") != "0 0 360 270":
         problems.append('La raíz debe ser <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270">')
     css = " ".join(node.text or "" for node in root.iter(f"{SVG_NS}style"))
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    declared = css + "{" + ";".join(node.get("style", "") for node in root.iter()) + "}"
+    used = {name.lower() for body in re.findall(r"\{([^{}]*)\}", declared) for name in re.findall(r"(?:^|;)\s*([\w-]+)\s*:", body)}
+    if used - PROPERTIES:
+        problems.append(f"Propiedades CSS no permitidas: {', '.join(sorted(used - PROPERTIES)[:8])}")
     if "animation" not in css:
         problems.append("El dibujo no tiene ninguna animación")
     if any(node.tag.removeprefix(SVG_NS) in {"animate", "animateTransform", "animateMotion", "set"} for node in root.iter()):
@@ -325,8 +336,8 @@ def check_art(text):
     if wrong:
         problems.append(f"Ids, clases y keyframes deben empezar por `art-`: {', '.join(wrong[:8])}")
     for selector in re.findall(r"([^{}]+)\{", re.sub(r"@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)):
-        if not selector.strip().startswith("@") and any(not re.match(r"\s*[.#]art-", part) for part in selector.split(",")):
-            problems.append(f"Selector demasiado amplio: {selector.strip()[:60]}")
+        if not selector.strip().startswith("@") and any(not re.fullmatch(r"\s*[.#]art-[\w-]+\s*", part) for part in selector.split(",")):
+            problems.append(f"Usa selectores de una sola clase `.art-…`: {selector.strip()[:60]}")
     if problems:
         raise Rejected(problems)
     return root

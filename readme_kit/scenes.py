@@ -8,10 +8,12 @@ import base64
 import io
 import math
 import re
+from decimal import Decimal
 from html import escape
 
 from PIL import Image
 
+from .brief import DEMOS, available, shown_images
 from .collect import safe_file, without_block
 from .history import UNITS, buckets, commit_days, name
 
@@ -23,7 +25,7 @@ WIDE, NARROW = 840, 420
 # Tema claro: cada color oscuro tiene su pareja, con contraste para texto sobre blanco.
 LIGHT = {
     BG: "#ffffff", INK: "#1f2328", MUTED: "#59636e", DIM: "#656d76", LINE: "#d1d9e0", "#0f1218": "#f6f8fa", "#141926": "#eef3fb",
-    "#151922": "#e6eaef", "#475063": "#8c959f", "#5b6579": "#aab2bd", "#3a4252": "#c3cad3", "#fff": "#1f2328",
+    "#151922": "#e6eaef", "#475063": "#8c959f", "#6b7588": "#6e7781", "#5b6579": "#aab2bd", "#3a4252": "#c3cad3", "#fff": "#1f2328",
     "#4c8dff": "#1f5fd6", "#22d3ee": "#0e7490", "#a78bfa": "#6d3fd4", "#f0a44b": "#9a5200", "#3ecf8e": "#0f7a4c", "#ff7b72": "#cf222e",
 }
 LANGUAGE_COLORS = {
@@ -267,7 +269,7 @@ def flow(brief, repo, narrow=False):
     style.append("@keyframes dash{to{stroke-dashoffset:-20}}.line{animation:dash .9s linear infinite}")
     lit = 100 * 1.5 / seconds
     style.append(f"@keyframes lit{{0%{{stroke:{accent};fill:#141926}}{lit:.1f}%{{stroke:{accent};fill:#141926}}{lit + 6:.1f}%,100%{{stroke:{LINE};fill:#0f1218}}}}")
-    style.append(f".box{{fill:#0f1218;stroke:{LINE};stroke-width:1.5;animation:lit {seconds:g}s linear infinite backwards}}")
+    style.append(f".box{{fill:#0f1218;stroke:{LINE};stroke-width:1.5;animation:lit {seconds:g}s linear infinite}}")
     for i, (step, (x, y, bw, bh)) in enumerate(zip(steps, boxes)):
         body.append(f'<rect class="box" style="animation-delay:{i * 1.6:g}s" x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{bh}" rx="8"/>')
         body.append(label(x + 14, y + 25, f"{i + 1:02d}", 12, accent, mono=True))
@@ -290,8 +292,17 @@ def flow(brief, repo, narrow=False):
 
 
 def number(value, lang):
-    text = f"{value:,.1f}" if value % 1 else f"{value:,.0f}"
+    """El valor tal como está en el guion, sin redondear; solo cambian los separadores."""
+    exact = Decimal(str(value))
+    text = f"{exact:,f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
     return text.translate(str.maketrans(",.", ".,")) if lang == "es" else text
+
+
+def with_unit(value, item, lang):
+    text = value if isinstance(value, str) else number(value, lang)
+    return f"{text} {item['unit']}" if item.get("unit") else text
 
 
 def metrics(brief, repo, narrow=False):
@@ -302,7 +313,7 @@ def metrics(brief, repo, narrow=False):
     body, y = [], 14.0
     style = [
         RISE,
-        f"@keyframes bar{{0%{{transform:scaleX(0)}}14%,100%{{transform:none}}}}.bar{{transform-origin:{pad}px 0;animation:bar 9s ease-out infinite}}",
+        f"@keyframes bar{{0%{{transform:scaleX(0)}}14%,100%{{transform:none}}}}.bar{{transform-origin:{pad}px 0;animation:bar 9s ease-out infinite backwards}}",
     ]
     stats = [item for item in brief["metrics"] if "value" in item]
     for item in (item for item in brief["metrics"] if "before" in item):
@@ -310,11 +321,16 @@ def metrics(brief, repo, narrow=False):
             y += 24
             body.append(label(pad, y, row, 16, INK, weight="600"))
         scale = item.get("max") or max(item["before"]["value"], item["after"]["value"])
-        for side, color, delay in (("before", "#475063", 0), ("after", accent, 0.35)):
+        for side, color, delay in (("before", "#6b7588", 0), ("after", accent, 0.35)):
             entry = item[side]
-            value = number(entry["value"], lang) + (f" {item['unit']}" if item.get("unit") else "")
+            value = with_unit(entry["value"], item, lang)
             y += 26
-            body.append(label(pad, y, entry["label"], 13, MUTED) + label(w - pad, y, value, 15, INK if side == "after" else MUTED, anchor="end", weight="700"))
+            # El valor manda: la etiqueta usa el ancho que queda y baja de línea si hace falta.
+            rows = wrap(entry["label"], 13, inner - width(value, 15, bold=True) - 14, 3)
+            for row in rows[:-1]:
+                body.append(label(pad, y, row, 13, MUTED))
+                y += 17
+            body.append(label(pad, y, rows[-1], 13, MUTED) + label(w - pad, y, value, 15, INK if side == "after" else MUTED, anchor="end", weight="700"))
             y += 8
             body.append(f'<rect x="{pad}" y="{y:g}" width="{inner}" height="8" rx="4" fill="#151922"/><rect class="bar" style="animation-delay:{delay}s" x="{pad}" y="{y:g}" width="{inner * entry["value"] / scale:.1f}" height="8" rx="4" fill="{color}"/>')
         y += 10
@@ -327,22 +343,26 @@ def metrics(brief, repo, narrow=False):
         cell = inner / columns
         tallest = 0
         for i, item in enumerate(stats):
-            x, top = pad + (i % columns) * cell, y + 40 + (i // columns) * 92
-            shown = item["value"] if isinstance(item["value"], str) else number(item["value"], lang)
+            if i and i % columns == 0:
+                y = tallest + 14
+            x, top = pad + (i % columns) * cell, y + 40
+            shown = with_unit(item["value"], item, lang)
             body.append(f'<g class="rise" style="animation-delay:{i * 0.15:.2f}s">' + label(x, top, shown, fit(shown, 34, cell - 12, bold=True), accent, weight="700"))
             for j, row in enumerate(wrap(item["label"], 13, cell - 16, 3)):
                 body.append(label(x, top + 22 + j * 16, row, 13, MUTED))
-                tallest = max(tallest, top + 22 + j * 16)
+            last = top + 22 + j * 16
+            for row in wrap(item["note"], 12, cell - 16, 4) if item.get("note") else []:
+                last += 16
+                body.append(label(x, last, row, 12, DIM))
+            tallest = max(tallest, last)
             body.append("</g>")
         y = tallest + 10
     spoken = []
     for item in brief["metrics"]:
         if "value" in item:
-            shown = item["value"] if isinstance(item["value"], str) else number(item["value"], lang)
-            spoken.append(f"{shown} {item['label']}")
+            spoken.append(f"{with_unit(item['value'], item, lang)} {item['label']}" + (f". {item['note']}" if item.get("note") else ""))
         else:
-            unit = f" {item['unit']}" if item.get("unit") else ""
-            pair = ", ".join(f"{item[side]['label']} {number(item[side]['value'], lang)}{unit}" for side in ("before", "after"))
+            pair = ", ".join(f"{item[side]['label']} {with_unit(item[side]['value'], item, lang)}" for side in ("before", "after"))
             spoken.append(f"{item['label']}: {pair}" + (f". {item['note']}" if item.get("note") else ""))
     return document(w, y + 16, " · ".join(spoken), "\n".join(style), "\n".join(body))
 
@@ -511,14 +531,19 @@ def limits(brief, repo, narrow=False):
 def history(brief, repo, narrow=False):
     """Cada torre es un periodo con commits, a escala desde cero. Una bola las recorre en orden."""
     lang, accent = brief["lang"], PALETTE[brief["accent"]]
-    unit, bars = buckets(commit_days(repo.path))
-    if len(bars) < 3:
-        raise ValueError("`history` necesita commits en 3 días distintos o más; quítala del guion")
+    unit, step_years, bars = buckets(commit_days(repo.path))
+
+    def when(i, year=False):
+        return name(unit, step_years, bars[i][0], lang, year)
+
+    def count_of(n):
+        return f"{number(n, lang)} commit{'' if n == 1 else 's'}"
+
     w, pad = (NARROW, 24) if narrow else (WIDE, 40)
     total, peak = sum(n for _, n in bars), max(range(len(bars)), key=lambda i: bars[i][1])
     words = UNITS[lang]
-    span = f"{name(bars[0][0], lang, True)} – {name(bars[-1][0], lang, True)}"
-    summary = f"{number(total, lang)} commits · {len(bars)} {words[unit][len(bars) != 1]} {words['with']}".strip()
+    span = f"{when(0, True)} – {when(-1, True)}"
+    summary = f"{count_of(total)} · " + (f"{len(bars)} {words[unit][len(bars) != 1]} {words['with']}".strip() if step_years == 1 else f"{step_years} {words['year'][1]} por torre" if lang == "es" else f"{step_years} years per tower")
     title = brief["history"].get("title") or WORDS[lang]["history"]
     body, y = [], 16.0
     for row in wrap(title, 16, w - 2 * pad, 2, bold=True):
@@ -530,7 +555,7 @@ def history(brief, repo, narrow=False):
     step = min(92 if not narrow else 62, (w - 2 * pad) / len(bars))
     half = min(step * 0.46, 34)
     deep, tall = half * 0.5, 120 if narrow else 150
-    ground = y + 40 + deep + tall
+    ground = y + 66 + deep + tall
     left = (w - step * len(bars)) / 2 + step / 2
     n, hop = len(bars), 0.62
     seconds = n * hop + 4
@@ -574,28 +599,21 @@ def history(brief, repo, narrow=False):
     radius = 5 if narrow else 7
     body.append(f'<g class="seen"><g class="across"><g class="bounce"><circle cx="{end_x:.1f}" cy="{end_y - radius:.1f}" r="{radius}" fill="{INK}"/></g></g></g>')
     peak_x, peak_top = tops[peak]
-    shown = f"{number(bars[peak][1], lang)} commits"
-    body.append(label(round(min(max(peak_x, pad + width(shown, 13, True) / 2), w - pad - width(shown, 13, True) / 2), 1), round(peak_top - deep - 10, 1), shown, 13, accent, anchor="middle", weight="700"))
+    shown = count_of(bars[peak][1])
+    body.append(label(round(min(max(peak_x, pad + width(shown, 13, True) / 2), w - pad - width(shown, 13, True) / 2), 1), round(peak_top - deep - 36, 1), shown, 13, accent, anchor="middle", weight="700"))
     # Solo tres fechas: principio, pico y final.
     size, foot, drawn = 11, ground + deep + 26, []
     for i in (peak, 0, n - 1):
-        text = name(bars[i][0], lang)
+        text = when(i)
         x, room = tops[i][0], width(text, size) / 2 + 5
         if all(abs(x - other) > room + space for other, space in drawn) and pad / 2 < x - room and x + room < w - pad / 2:
             drawn.append((x, room))
             body.append(label(round(x, 1), round(foot, 1), text, size, accent if i == peak else DIM, anchor="middle"))
-    spoken = f"{title}: {summary}, {span}. {name(bars[peak][0], lang, True)}: {shown}"
+    spoken = f"{title}: {summary}, {span}. {when(peak, True)}: {shown}"
     return document(w, math.ceil(foot + 20), spoken, "\n".join(style), "\n".join(body))
 
 
-SCENES = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "history": history, "limits": limits}
-
-
-MOST_SCENES = 4
-
-
-def available(brief):
-    return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+RENDER = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "history": history, "limits": limits}
 
 
 def pick(brief, repo):
@@ -604,10 +622,10 @@ def pick(brief, repo):
     if brief.get("scenes"):
         return brief["scenes"]
     chosen = [name for name in ("hero", "flow", "metrics") if name in ready]
-    readme = without_block(repo.readme)
     # Si el README ya enseña esas capturas, repetirlas en movimiento no aporta.
-    repeated = any(shot["image"] in readme for shot in brief.get("tour", []))
-    demo = next((name for name in ("code", "terminal", "tour") if name in ready and not (name == "tour" and repeated)), None)
+    shown = shown_images(without_block(repo.readme))
+    repeated = any(shot["image"].removeprefix("./") in shown for shot in brief.get("tour", []))
+    demo = next((name for name in DEMOS if name in ready and not (name == "tour" and repeated)), None)
     return chosen + [demo] if demo else chosen
 
 
@@ -616,8 +634,8 @@ def render(brief, repo, art=None):
     files = {}
     for name in pick(brief, repo):
         extra = {"art": art} if name == "hero" else {}
-        files[f"{name}.svg"] = SCENES[name](brief, repo, **extra)
-        files[f"{name}-mobile.svg"] = SCENES[name](brief, repo, narrow=True, **extra)
+        files[f"{name}.svg"] = RENDER[name](brief, repo, **extra)
+        files[f"{name}-mobile.svg"] = RENDER[name](brief, repo, narrow=True, **extra)
     return files
 
 
