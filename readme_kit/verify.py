@@ -29,6 +29,7 @@ ATTRIBUTES = set(
 )
 FORBIDDEN_CSS = re.compile(r"@import|@font-face|expression\s*\(|javascript:|\\|behavior\s*:|-moz-binding|<", re.I)
 URL = re.compile(r"url\s*\(\s*['\"]?\s*([^)'\"\s]*)", re.I)
+NAMES = ["hero", "tour", "code", "terminal", "flow", "metrics", "history", "limits"]
 NUMBER = re.compile(r"(?<!\d)(?![23]D\b)\d+(?:[.,]\d+)*")  # «2D» y «3D» no son cifras
 
 
@@ -94,7 +95,7 @@ def check_brief(brief, repo):
     problems = []
     if not isinstance(brief, dict):
         raise Rejected(["El guion debe ser un objeto JSON"])
-    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links", "history"}
+    known = {"repo", "lang", "accent", "motif", "title", "tagline", "badge", "tour", "terminal", "flow", "metrics", "code", "limits", "links", "history", "scenes"}
     for key in sorted(set(brief) - known):
         problems.append(f"Campo desconocido: {key}")
     if brief.get("repo") != repo.slug:
@@ -187,6 +188,13 @@ def check_brief(brief, repo):
                 problems.append(f"{where}: ningún título del README produce {url}")
         elif url and (not url.startswith("https://") or url not in urls(repo.readme)):
             problems.append(f"{where}: {url} no es un enlace https del README")
+    scenes = brief.get("scenes")
+    if scenes is not None:
+        have = [name for name in NAMES if name == "hero" or brief.get(name) not in (None, [])]
+        if not isinstance(scenes, list) or not scenes or scenes[0] != "hero" or len(set(map(str, scenes))) != len(scenes):
+            problems.append("`scenes` es una lista sin repetir que empieza por `hero`")
+        else:
+            problems += [f"`scenes` pide {name}, pero el guion no la tiene; hay: {', '.join(have)}" for name in scenes if name not in have]
     story = brief.get("history")
     if story is not None and (not isinstance(story, dict) or set(story) - {"title"} or not isinstance(story.get("title", ""), str)):
         problems.append("`history` es un objeto con `title` opcional; las cifras las calcula el código")

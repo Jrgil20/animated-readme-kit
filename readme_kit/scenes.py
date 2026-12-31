@@ -12,7 +12,7 @@ from html import escape
 
 from PIL import Image
 
-from .collect import safe_file
+from .collect import safe_file, without_block
 from .history import UNITS, buckets, commit_days, name
 
 BG, INK, MUTED, DIM, LINE = "#08090c", "#f2f5f9", "#98a2b3", "#7d8696", "#232833"
@@ -576,9 +576,9 @@ def history(brief, repo, narrow=False):
     peak_x, peak_top = tops[peak]
     shown = f"{number(bars[peak][1], lang)} commits"
     body.append(label(round(min(max(peak_x, pad + width(shown, 13, True) / 2), w - pad - width(shown, 13, True) / 2), 1), round(peak_top - deep - 10, 1), shown, 13, accent, anchor="middle", weight="700"))
-    # Fechas bajo las torres; si no caben todas, primera, pico y última.
+    # Solo tres fechas: principio, pico y final.
     size, foot, drawn = 11, ground + deep + 26, []
-    for i in [peak, 0, n - 1, *range(n)]:
+    for i in (peak, 0, n - 1):
         text = name(bars[i][0], lang)
         x, room = tops[i][0], width(text, size) / 2 + 5
         if all(abs(x - other) > room + space for other, space in drawn) and pad / 2 < x - room and x + room < w - pad / 2:
@@ -591,14 +591,33 @@ def history(brief, repo, narrow=False):
 SCENES = {"hero": hero, "tour": tour, "code": code, "terminal": terminal, "flow": flow, "metrics": metrics, "history": history, "limits": limits}
 
 
+MOST_SCENES = 4
+
+
+def available(brief):
+    return [name for name in SCENES if name == "hero" or brief.get(name) not in (None, [])]
+
+
+def pick(brief, repo):
+    """Qué escenas van al README: portada, flujo, cifras y una sola demostración. El resto se pide a mano."""
+    ready = available(brief)
+    if brief.get("scenes"):
+        return brief["scenes"]
+    chosen = [name for name in ("hero", "flow", "metrics") if name in ready]
+    readme = without_block(repo.readme)
+    # Si el README ya enseña esas capturas, repetirlas en movimiento no aporta.
+    repeated = any(shot["image"] in readme for shot in brief.get("tour", []))
+    demo = next((name for name in ("code", "terminal", "tour") if name in ready and not (name == "tour" and repeated)), None)
+    return chosen + [demo] if demo else chosen
+
+
 def render(brief, repo, art=None):
-    """Devuelve {archivo: svg}. Cada escena sale en ancho de escritorio y de teléfono."""
+    """Devuelve {archivo: svg}, en el orden en que irán en el README, en ancho de escritorio y de teléfono."""
     files = {}
-    for name, scene in SCENES.items():
-        if name == "hero" or brief.get(name) not in (None, []):
-            extra = {"art": art} if name == "hero" else {}
-            files[f"{name}.svg"] = scene(brief, repo, **extra)
-            files[f"{name}-mobile.svg"] = scene(brief, repo, narrow=True, **extra)
+    for name in pick(brief, repo):
+        extra = {"art": art} if name == "hero" else {}
+        files[f"{name}.svg"] = SCENES[name](brief, repo, **extra)
+        files[f"{name}-mobile.svg"] = SCENES[name](brief, repo, narrow=True, **extra)
     return files
 
 

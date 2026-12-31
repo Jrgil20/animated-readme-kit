@@ -19,7 +19,7 @@ from readme_kit.__main__ import refresh
 from readme_kit.assemble import END, START, insert
 from readme_kit.collect import inspect, parse_slug, safe_file
 from readme_kit.history import REFRESH, buckets, commit_days
-from readme_kit.scenes import render
+from readme_kit.scenes import pick, render
 from readme_kit.verify import Rejected, check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,7 +118,10 @@ class NewScenesTest(Case):
         check_brief(self.brief, self.repo)
         files = render(self.brief, self.repo, ART)
         check_files(files)
-        self.assertTrue({"code.svg", "limits-mobile.svg"} <= set(files))
+        self.assertIn("code.svg", files)
+        self.assertNotIn("limits.svg", files)
+        files = render({**self.brief, "scenes": ["hero", "limits"]}, self.repo, ART)
+        self.assertIn("limits-mobile.svg", files)
 
     def test_rejects_edited_code(self):
         self.brief["code"]["after"]["code"] = "let a = 1;\nlet b = 2;"
@@ -147,6 +150,27 @@ class NewScenesTest(Case):
                 self.assertIn("(prefers-color-scheme:light)", svg)
 
 
+class PickTest(Case):
+    def test_tour_only_when_readme_has_no_screenshots(self):
+        self.assertEqual(pick(self.brief, self.repo), ["hero", "metrics"])
+        self.repo.readme = "# demo\n"
+        self.assertEqual(pick(self.brief, self.repo), ["hero", "metrics", "tour"])
+
+    def test_only_one_demo(self):
+        full = {**self.brief, "flow": [1], "terminal": [1], "code": {"x": 1}, "limits": [1], "history": {}}
+        self.repo.readme = "# demo\n"
+        self.assertEqual(pick(full, self.repo), ["hero", "flow", "metrics", "code"])
+
+    def test_scenes_must_exist(self):
+        self.brief["scenes"] = ["hero", "terminal"]
+        self.rejects("pide terminal", check_brief, self.brief, self.repo)
+
+    def test_readme_follows_the_chosen_order(self):
+        self.brief["scenes"] = ["hero", "metrics", "tour"]
+        out = insert(README, render(self.brief, self.repo, ART))
+        self.assertLess(out.index("metrics.svg"), out.index("tour.svg"))
+
+
 class HistoryTest(Case):
     def commit(self, day, message="x"):
         stamp = f"{day}T12:00:00"
@@ -159,6 +183,8 @@ class HistoryTest(Case):
         self.commit("2026-01-09", REFRESH)
         self.assertEqual(len(commit_days(self.path)), 4)
         self.brief["history"] = {}
+        self.assertNotIn("history.svg", render(self.brief, self.repo, ART))
+        self.brief["scenes"] = ["hero", "history"]
         check_brief(self.brief, self.repo)
         files = render(self.brief, self.repo, ART)
         check_files(files)
@@ -235,7 +261,7 @@ class RenderTest(Case):
     def test_scenes_are_valid_and_have_mobile_version(self):
         files = render(self.brief, self.repo, ART)
         check_files(files)
-        self.assertEqual(set(files), {f"{n}{s}.svg" for n in ("hero", "tour", "metrics") for s in ("", "-mobile")})
+        self.assertEqual(set(files), {f"{n}{s}.svg" for n in ("hero", "metrics") for s in ("", "-mobile")})
         self.assertIn("10.900", files["metrics.svg"].split("<title>")[0])
         # Una regla `text{}` anularía la letra monoespaciada puesta como atributo.
         self.assertNotIn("text{font-family", files["hero.svg"])

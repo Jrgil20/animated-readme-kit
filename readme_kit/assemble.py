@@ -14,8 +14,8 @@ def block(files, links=()):
     """La portada lleva al primer enlace si es una web; debajo van todos, porque dentro de un SVG no se puede pulsar."""
     parts = [START]
     home = next((link["url"] for link in links[:1] if link["url"].startswith("https://")), None)
-    for name in ORDER:
-        if f"{name}.svg" in files:
+    for name in [file.removesuffix(".svg") for file in files if not file.endswith("-mobile.svg")]:
+        if name in ORDER:
             alt = escape(unescape(aria(files[f"{name}.svg"])), quote=True)
             picture = (
                 f'<picture>\n  <source media="(max-width: 600px)" srcset="./{FOLDER}/{name}-mobile.svg" />\n'

@@ -1,6 +1,6 @@
 # Animated README Kit — NodoSapien
 
-Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, capturas, código antes y después, terminal, flujo, cifras, historia y límites. Se adapta al tema claro u oscuro y al teléfono.
+Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animado: portada, flujo, cifras y una demostración. Se adapta al tema claro u oscuro y al teléfono.
 
 **La IA escribe el guion y dibuja una ilustración para cada proyecto.** El código comprueba las citas y las cifras, valida el SVG, compone las escenas y las inserta en el README.
 
@@ -10,45 +10,38 @@ Le pasas un repositorio de GitHub y devuelve su README con escenas en SVG animad
 
 ![Portada animada de mus3o](./examples/mus3o/hero.svg)
 
-![Recorrido por mus3o](./examples/mus3o/tour.svg)
-
 ![Flujo de mus3o](./examples/mus3o/flow.svg)
 
 ![Cifras de mus3o](./examples/mus3o/metrics.svg)
-
-![Historia de mus3o](./examples/mus3o/history.svg)
 
 ### [edge-clean-copilot](https://github.com/Jrgil20/edge-clean-copilot)
 
 ![Portada animada de Edge Clean Copilot](./examples/edge-clean-copilot/hero.svg)
 
-![Código antes y después en Edge Clean Copilot](./examples/edge-clean-copilot/code.svg)
-
-![Terminal de Edge Clean Copilot](./examples/edge-clean-copilot/terminal.svg)
-
 ![Flujo de Edge Clean Copilot](./examples/edge-clean-copilot/flow.svg)
 
 ![Cifras de Edge Clean Copilot](./examples/edge-clean-copilot/metrics.svg)
 
-![Historia de Edge Clean Copilot](./examples/edge-clean-copilot/history.svg)
+![Código antes y después en Edge Clean Copilot](./examples/edge-clean-copilot/code.svg)
 
-![Límites de Edge Clean Copilot](./examples/edge-clean-copilot/limits.svg)
+## Qué escenas usar
 
-## Escenas
+El README lleva **la portada y hasta tres escenas**. Más que eso satura.
 
-La IA elige las que aporten; solo la portada es fija.
-
-| Escena | Muestra | Exige |
+| Escena | Cuándo | Ejemplo |
 |---|---|---|
-| `hero` | Nombre, qué hace, lenguajes e ilustración | Cita |
-| `links` | Enlaces bajo la portada, en Markdown | Que el destino esté en el README |
-| `tour` | Capturas que pasan solas | Imágenes del repositorio |
-| `code` | Un fragmento antes y después | Que ambos existan tal cual en el repositorio |
-| `terminal` | Comandos que se escriben | Cita |
-| `flow` | De 3 a 5 pasos | Cita por paso |
-| `metrics` | Barras a escala y cifras | Que cada número esté en su cita |
-| `history` | Los commits como torres, con una bola que las recorre | Nada: lo calcula el código desde git |
-| `limits` | Lo que el proyecto admite que no hace | Cita por límite |
+| `hero` | Siempre | [mus3o](examples/mus3o/hero.svg) |
+| `flow` | Siempre que el proyecto tenga pasos: explica cómo funciona | [mus3o](examples/mus3o/flow.svg) |
+| `metrics` | Si hay cifras con fuente: explica qué consigue | [mus3o](examples/mus3o/metrics.svg) |
+| **Una demostración:** | | |
+| `code` | Transforma código o texto | [edge-clean-copilot](examples/edge-clean-copilot/code.svg) |
+| `terminal` | Se usa por consola | [edge-clean-copilot](examples/edge-clean-copilot/terminal.svg) |
+| `tour` | Es visual y su README aún no enseña capturas. Si ya están, basta con ellas | [mus3o](examples/mus3o/tour.svg) |
+| **Opcionales:** | | |
+| `limits` | Usarlo sin conocer sus límites es un riesgo | [edge-clean-copilot](examples/edge-clean-copilot/limits.svg) |
+| `history` | Solo si la pides con `--scenes`: para un informe o una retrospectiva. No explica el proyecto | [mus3o](examples/mus3o/history.svg) |
+
+El kit aplica esta regla solo. Para decidir tú: `--scenes flow,metrics,tour`. Los enlaces (`links`) van en Markdown bajo la portada y no cuentan.
 
 ## Cómo funciona
 
@@ -87,6 +80,7 @@ python -m readme_kit dueño/repo --into ../mi-clon     # escribe en tu clon, sin
 | Opción | Efecto |
 |---|---|
 | `--refresh CARPETA` | Redibuja sin IA las escenas de un clon que ya las tiene |
+| `--scenes` | Elige las escenas y su orden; `all` las genera todas |
 | `--redo` | Pide a la IA otro guion y otra ilustración |
 | `--no-ai` | Borrador sin IA, con fondo de plantilla |
 | `--out` | Cambia la carpeta de salida |

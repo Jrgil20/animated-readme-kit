@@ -9,7 +9,7 @@ from . import generate
 from .assemble import write
 from .brief import draft
 from .collect import FOLDER, collect, from_checkout
-from .scenes import render
+from .scenes import SCENES, available, pick, render
 from .verify import check_art, check_brief, check_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +33,7 @@ def main(argv=None):
     parser.add_argument("--briefs", default=ROOT / "briefs", type=Path, help="carpeta de guiones e ilustraciones")
     parser.add_argument("--redo", action="store_true", help="pide a la IA un guion y una ilustración nuevos")
     parser.add_argument("--no-ai", action="store_true", help="borrador sin IA: guion deducido y fondo de plantilla")
+    parser.add_argument("--scenes", help=f"escenas y orden, separadas por comas, o `all`: {', '.join(SCENES)}")
     parser.add_argument("--refresh", metavar="CARPETA", help="regenera sin IA las escenas de un clon que ya las tiene")
     parser.add_argument("--preview", action="store_true", help="captura las escenas con Chrome o Chromium")
     args = parser.parse_args(argv)
@@ -70,6 +71,11 @@ def run(args):
             drawing.write_text(art + "\n", encoding="utf-8")
 
     print("4/5 Escenas y controles")
+    if args.scenes:
+        asked = [name.strip() for name in args.scenes.split(",") if name.strip()]
+        if "history" in asked or asked == ["all"]:
+            brief.setdefault("history", {})
+        brief["scenes"] = available(brief) if asked == ["all"] else ["hero", *(name for name in asked if name != "hero")]
     out = Path(args.into or args.out or ROOT / "out" / key)
     if args.into and not (out / ".git").exists():
         raise ValueError(f"{out} no es un clon de git")
@@ -88,6 +94,9 @@ def run(args):
     print(f"5/5 README listo en {out / repo.readme_name}")
     for name, svg in files.items():
         print(f"    {name:<22} {len(svg.encode()) / 1024:>7.1f} KB")
+    left = [name for name in available(brief) if name not in pick(brief, repo)]
+    if left:
+        print(f"    Disponibles y no usadas: {', '.join(left)} (--scenes para cambiarlas)")
     print(f"    Fuente: {repo.slug}@{repo.commit[:7]}")
     if args.preview:
         from .preview import preview

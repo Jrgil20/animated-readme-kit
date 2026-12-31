@@ -11,7 +11,7 @@ Recibes un repositorio y entregas su README con las escenas puestas. Tú haces l
 
 1. **Prepara.** `pip install -r requirements.txt`. Para las capturas hace falta Chrome o Chromium; si no está en el `PATH`, indica su ruta en `CHROME`.
 2. **Lee.** Clona el repositorio con `python3 -m readme_kit dueño/repo --no-ai`. Queda en `.cache/dueño__repo`. Lee su README y **mira sus capturas**: la ilustración debe parecerse al producto real. Si transforma código o texto, busca en pruebas o informes una entrada y una salida reales para `code`.
-3. **Escribe el guion** en `briefs/dueño__repo.json` según [`prompts/brief.md`](prompts/brief.md).
+3. **Escribe el guion** en `briefs/dueño__repo.json` según [`prompts/brief.md`](prompts/brief.md). Portada, `flow`, `metrics` y una sola demostración; `history`, solo si te la piden.
 4. **Dibuja la ilustración** en `briefs/dueño__repo.svg` según [`prompts/art.md`](prompts/art.md).
 5. **Comprueba.** `python3 -m readme_kit dueño/repo --preview`. Si rechaza algo, corrige el guion o el dibujo. No relajes los controles para que pase.
 6. **Mira** los PNG de `out/dueño__repo/preview/`, de escritorio y de teléfono, en los tres instantes y en tema claro (`*-light.png`). Revisa superposiciones, contraste, textos apretados y que la portada se entienda sin animación.

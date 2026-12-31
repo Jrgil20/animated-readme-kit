@@ -35,7 +35,7 @@ jobs:
           mkdir -p demo/assets/readme/source && cd demo && git init -q
           printf '# demo\n\nOrdena facturas en 3 pasos.\n' > README.md
           cat > assets/readme/source/brief.json <<JSON
-          {"repo": "$GITHUB_REPOSITORY", "lang": "es", "accent": "blue", "motif": "orbita", "title": "Demo", "history": {},
+          {"repo": "$GITHUB_REPOSITORY", "lang": "es", "accent": "blue", "motif": "orbita", "title": "Demo", "history": {}, "scenes": ["hero", "history"],
            "tagline": {"text": "Ordena facturas en 3 pasos", "evidence": {"file": "README.md", "quote": "Ordena facturas en 3 pasos."}}}
           JSON
           git add .

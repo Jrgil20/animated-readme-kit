@@ -26,8 +26,5 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <text x="117" y="294.5" font-size="11" fill="#f0a44b" text-anchor="middle">24 oct</text>
 <text x="55" y="294.5" font-size="11" fill="#7d8696" text-anchor="middle">23 oct</text>
 <text x="365" y="294.5" font-size="11" fill="#7d8696" text-anchor="middle">29 dic</text>
-<text x="179" y="294.5" font-size="11" fill="#7d8696" text-anchor="middle">25 oct</text>
-<text x="241" y="294.5" font-size="11" fill="#7d8696" text-anchor="middle">26 oct</text>
-<text x="303" y="294.5" font-size="11" fill="#7d8696" text-anchor="middle">27 oct</text>
 </g>
 </svg>
