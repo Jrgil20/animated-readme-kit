@@ -192,4 +192,4 @@ No es el primer proyecto que une IA y README animado: [Jano](https://github.com/
 
 ## Licencia
 
-[Apache 2.0](LICENSE) · © 2026 Jesus Rodolfo Gil Farias (NodoSapien). Puedes usarlo y modificarlo. Si distribuyes una versión tuya, conserva la licencia y el archivo [`NOTICE`](NOTICE), e indica en los archivos qué cambiaste. Las capturas y los nombres de los ejemplos pertenecen a sus proyectos.
+[Apache 2.0](LICENSE) · © 2026-2027 Jesus Rodolfo Gil Farias (NodoSapien). Puedes usarlo y modificarlo. Si distribuyes una versión tuya, conserva la licencia y el archivo [`NOTICE`](NOTICE), e indica en los archivos qué cambiaste. Las capturas y los nombres de los ejemplos pertenecen a sus proyectos.
